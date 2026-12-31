@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "functions": { "api/archive.ts": { "maxDuration": 60 } },
+  "rewrites": [
+    { "source": "/api/:archivePath*", "destination": "/api/archive?archivePath=:archivePath*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" }
+      ]
+    }
+  ],
+  "crons": [{ "path": "/api/cleanup", "schedule": "0 3 * * *" }]
+}

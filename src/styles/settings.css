@@ -1,0 +1,129 @@
+.settings-page {
+  width: min(100%, 768px);
+  margin-inline: auto;
+  padding: var(--space-5, 40px) var(--space-2, 16px) var(--space-7, 64px);
+  display: grid;
+  gap: var(--space-4, 32px);
+}
+
+.settings-intro,
+.settings-summary > div {
+  display: grid;
+  gap: var(--space-1, 8px);
+}
+
+.settings-page p,
+.settings-page h1,
+.settings-page h2 {
+  margin: 0;
+}
+
+.settings-summary,
+.settings-section,
+.settings-about {
+  border-radius: var(--radius-xl, 24px);
+}
+
+.settings-summary {
+  background: var(--color-obsidian, #141414);
+  color: var(--color-warm-ivory, #f7f5f0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  gap: var(--space-2, 16px);
+  padding: var(--space-4, 32px);
+}
+
+.settings-summary svg {
+  color: var(--color-champagne, #b8a58a);
+  flex: none;
+}
+
+.settings-section,
+.settings-about {
+  background: var(--color-porcelain, #fcfbf8);
+  border: 1px solid var(--color-soft-border, #e7e4de);
+}
+
+.settings-row,
+.settings-about {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2, 16px);
+  padding: var(--space-3, 24px);
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--color-soft-border, #e7e4de);
+}
+
+.settings-row small,
+.settings-about p {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-graphite, #383838);
+}
+
+.settings-row select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-soft-border);
+  border-radius: var(--radius-full);
+  background: var(--color-warm-ivory);
+  font-size: var(--text-caption);
+}
+
+.settings-action {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid var(--color-soft-border, #e7e4de);
+  border-radius: var(--radius-full, 9999px);
+  background: transparent;
+  color: inherit;
+  padding: var(--space-1, 8px) var(--space-2, 16px);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.settings-action:hover {
+  border-color: var(--color-obsidian, #141414);
+}
+
+.settings-action:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.settings-status {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@media (min-width: 768px) {
+  .settings-page {
+    padding-inline: var(--space-4, 32px);
+  }
+}
+
+@media (max-width: 480px) {
+  .settings-page {
+    padding-bottom: var(--space-9, 96px);
+  }
+
+  .settings-row,
+  .settings-about,
+  .settings-summary {
+    padding: var(--space-2, 16px);
+  }
+
+  .settings-action {
+    min-height: 44px;
+  }
+}

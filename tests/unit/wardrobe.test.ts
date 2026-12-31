@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+import {
+  emptyMetadata, metadataSchema, selectItems, shoppingMatches, toMetadata, type WardrobeItem,
+} from '../../src/lib/wardrobe'
+import { maximumImageSize, validateImage } from '../../src/services/images'
+
+function piece(id: string, metadata: Partial<WardrobeItem>): WardrobeItem {
+  return {
+    ...emptyMetadata,
+    id,
+    name: 'Harbor Polo',
+    category: 'tops',
+    subcategory: 'Polo Shirts',
+    primary_color: 'Navy',
+    created_at: '2026-09-01T09:30:00.000Z',
+    updated_at: '2026-09-01T09:30:00.000Z',
+    original_image_url: '/original.png',
+    clean_image_url: '/catalog.webp',
+    thumbnail_image_url: '/thumbnail.webp',
+    ...metadata,
+  }
+}
+
+const harbor = piece('harbor', {
+  name: 'Harbor Piqué Polo',
+  secondary_colors: ['Ivory'],
+  brand: 'Dune',
+  material: 'Cotton',
+})
+const yacht = piece('yacht', {
+  name: 'Yacht Polo',
+  primary_color: 'Midnight Blue',
+  material: 'Cotton',
+  created_at: '2026-09-02T09:30:00.000Z',
+})
+const jeans = piece('jeans', {
+  name: 'Deck Jeans',
+  category: 'bottoms',
+  subcategory: 'Jeans',
+  primary_color: 'Indigo',
+  created_at: '2026-09-03T09:30:00.000Z',
+})
+const collection = [harbor, yacht, jeans]
+
+describe('archive metadata', () => {
+  it('normalizes null optional data to empty form fields and trims inputs', () => {
+    const serverItem = piece('coast', { name: '  Coast Polo ', brand: null, description: null })
+    const validated = metadataSchema.parse(toMetadata(serverItem))
+    expect(validated).toMatchObject({ name: 'Coast Polo', brand: '', description: '' })
+  })
+
+  it('validates the category relationship and limits field lengths', () => {
+    const validation = metadataSchema.safeParse({
+      ...toMetadata(harbor),
+      subcategory: 'Jeans',
+      name: 'x'.repeat(121),
+    })
+    expect(validation.success).toBe(false)
+    if (!validation.success) expect(validation.error.issues.map(({ path }) => path)).toEqual([['name'], ['subcategory']])
+  })
+})
+
+describe('wardrobe selection', () => {
+  it('combines tokens across metadata before applying filters', () => {
+    expect(selectItems(collection, 'cotton piqué', { primary_color: 'ivory', category: 'tops' }, 'newest'))
+      .toEqual([harbor])
+    expect(selectItems(collection, 'Polo', { category: 'bottoms' }, 'newest')).toEqual([])
+  })
+
+  it('sorts by dates and names without changing the input collection', () => {
+    expect(selectItems(collection, '', {}, 'newest')).toEqual([jeans, yacht, harbor])
+    expect(selectItems(collection, '', {}, 'oldest')).toEqual([harbor, yacht, jeans])
+    expect(selectItems(collection, '', {}, 'name-desc')).toEqual([yacht, harbor, jeans])
+    expect(collection).toEqual([harbor, yacht, jeans])
+  })
+})
+
+describe('shopping check', () => {
+  it('keeps exact matches ahead of similar pieces and related shades', () => {
+    const matches = shoppingMatches(collection, 'navy polo', {}, 'balanced')
+    expect(matches.map(({ item, kind }) => [item.id, kind])).toEqual([
+      ['harbor', 'Exact match'],
+      ['yacht', 'Similar piece'],
+      ['jeans', 'Related color'],
+    ])
+  })
+
+  it('supports narrow exact comparisons and empty or unrelated queries', () => {
+    expect(shoppingMatches(collection, 'navy polo', {}, 'strict').map(({ item }) => item.id))
+      .toEqual(['harbor'])
+    expect(shoppingMatches(collection, '', {}, 'broad')).toEqual([])
+    expect(shoppingMatches(collection, 'green boots', {}, 'balanced')).toEqual([])
+  })
+})
+
+describe('upload validation', () => {
+  it('rejects an unsupported type, empty photo, and oversized photo', () => {
+    expect(() => validateImage(new Blob(['x'], { type: 'text/plain' }))).toThrow(/choose a jpeg/i)
+    expect(() => validateImage(new Blob([], { type: 'image/png' }))).toThrow(/smaller than 20 mb/i)
+    const oversized = new Blob([new Uint8Array(maximumImageSize + 1)], { type: 'image/png' })
+    expect(() => validateImage(oversized)).toThrow(/smaller than 20 mb/i)
+  })
+})
