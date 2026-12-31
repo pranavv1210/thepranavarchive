@@ -21,7 +21,7 @@
     "android:release": "npm run android:sync && cd android && gradlew assembleRelease"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.1",
+    "@capacitor/android": "^6.2.4",
     "@capacitor/app": "^6.0.3",
     "@capacitor/core": "^6.2.4",
     "@capacitor/keyboard": "^6.0.4",
@@ -31,6 +31,7 @@
     "@fontsource-variable/bodoni-moda": "^5",
     "@fontsource-variable/manrope": "^5",
     "@hookform/resolvers": "^5",
+    "@huggingface/transformers": "^4.4.0",
     "@supabase/supabase-js": "^2",
     "fflate": "^0.8",
     "jose": "^6",
@@ -43,7 +44,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4",
-    "@capacitor/cli": "^6.2.1",
+    "@capacitor/cli": "^6.2.4",
     "@eslint/js": "^9",
     "@playwright/test": "^1.59",
     "@tailwindcss/vite": "^4",

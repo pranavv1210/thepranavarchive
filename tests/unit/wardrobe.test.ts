@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   emptyMetadata, metadataSchema, selectItems, shoppingMatches, toMetadata, type WardrobeItem,
 } from '../../src/lib/wardrobe'
-import { maximumImageSize, validateImage } from '../../src/services/images'
+import { extractDominantColors, maximumImageSize, validateImage } from '../../src/services/images'
+import { recognitionCandidates, suggestionsFromPredictions } from '../../src/services/recognition'
 
 function piece(id: string, metadata: Partial<WardrobeItem>): WardrobeItem {
   return {
@@ -99,5 +100,65 @@ describe('upload validation', () => {
     expect(() => validateImage(new Blob([], { type: 'image/png' }))).toThrow(/smaller than 20 mb/i)
     const oversized = new Blob([new Uint8Array(maximumImageSize + 1)], { type: 'image/png' })
     expect(() => validateImage(oversized)).toThrow(/smaller than 20 mb/i)
+  })
+})
+
+describe('garment color suggestions', () => {
+  function pixels(fill: [number, number, number]) {
+    const image = new Uint8ClampedArray(80 * 96 * 4)
+    for (let offset = 0; offset < image.length; offset += 4) {
+      image.set([...fill, 255], offset)
+    }
+    return image
+  }
+
+  it('normalizes common solid garment colors', () => {
+    expect(extractDominantColors(pixels([20, 40, 90]), 80, 96)?.primary).toBe('Navy Blue')
+    expect(extractDominantColors(pixels([110, 110, 110]), 80, 96)?.primary).toBe('Grey')
+    expect(extractDominantColors(pixels([210, 190, 150]), 80, 96)?.primary).toBe('Beige')
+  })
+
+  it('discounts a uniform image border and leaves skin-like samples uncertain', () => {
+    const image = pixels([248, 248, 248])
+    for (let y = 10; y < 86; y++) {
+      for (let x = 20; x < 60; x++) image.set([20, 40, 90, 255], (y * 80 + x) * 4)
+    }
+    expect(extractDominantColors(image, 80, 96)?.primary).toBe('Navy Blue')
+    expect(extractDominantColors(pixels([180, 125, 95]), 80, 96)).toBeUndefined()
+    expect(extractDominantColors(pixels([0, 0, 0]), 80, 96)?.primary).toBe('Black')
+    expect(extractDominantColors(pixels([20, 40, 90]), 10, 96)).toBeUndefined()
+  })
+})
+
+describe('image recognition suggestions', () => {
+  it('suggests a category and useful name only when a candidate is clearly ahead', () => {
+    const predictions = recognitionCandidates.map(candidate => ({
+      label: candidate.label,
+      score: candidate.label === 'tops:Polo Shirts' ? 0.92 : 0.001,
+    }))
+    expect(suggestionsFromPredictions(predictions)).toMatchObject({
+      metadata: { category: 'tops', subcategory: 'Polo Shirts', name: 'Polo Shirt' },
+      fields: ['category', 'subcategory', 'name'],
+    })
+  })
+
+  it('leaves image attributes blank when candidate scores are uncertain', () => {
+    const result = suggestionsFromPredictions(recognitionCandidates.map(candidate => ({
+      label: candidate.label,
+      score: 0,
+    })))
+    expect(result.fields).toEqual([])
+    expect(result.metadata).toEqual({})
+  })
+
+  it('rejects plausible but low-confidence category and attribute guesses', () => {
+    const result = suggestionsFromPredictions(recognitionCandidates.map(candidate => ({
+      label: candidate.label,
+      score: candidate.label === 'bottoms:Jeans' ? 0.2
+        : candidate.label === 'graphic print' ? 0.3
+          : candidate.label === 'spring' ? 0.33 : 0,
+    })))
+    expect(result.fields).toEqual([])
+    expect(result.metadata).toEqual({})
   })
 })

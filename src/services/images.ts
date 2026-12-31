@@ -4,9 +4,114 @@ export const acceptedImages = ['image/jpeg', 'image/png', 'image/webp', 'image/a
 export const imageAccept = acceptedImages.join(',')
 export const maximumImageSize = 20 * 1024 * 1024
 
+export type ExtractedColors = { primary: string; secondary: string[] }
+export type CatalogImage = { media: Media; colors: ExtractedColors }
+
 export function validateImage(file: Blob) {
   if (!acceptedImages.includes(file.type)) throw new Error('Choose a JPEG, PNG, WebP, AVIF, GIF or BMP image.')
   if (!file.size || file.size > maximumImageSize) throw new Error('Choose an image smaller than 20 MB.')
+}
+
+function rgbColorName(red: number, green: number, blue: number) {
+  const maximum = Math.max(red, green, blue)
+  const minimum = Math.min(red, green, blue)
+  const delta = maximum - minimum
+  const lightness = (maximum + minimum) / 2
+  if (lightness < 34) return 'Black'
+  if (lightness > 232) return 'White'
+  if (delta < 30) return 'Grey'
+
+  let hue = 0
+  if (maximum === red) hue = ((green - blue) / delta) % 6
+  else if (maximum === green) hue = (blue - red) / delta + 2
+  else hue = (red - green) / delta + 4
+  hue = (hue * 60 + 360) % 360
+
+  if (hue < 12 || hue >= 345) return lightness < 100 ? 'Maroon' : 'Red'
+  if (hue < 32) return lightness < 112 ? 'Brown' : lightness > 178 ? 'Beige' : 'Tan'
+  if (hue < 58) return lightness > 152 ? 'Beige' : 'Yellow'
+  if (hue < 88) return lightness < 150 ? 'Olive' : 'Green'
+  if (hue < 165) return 'Green'
+  if (hue < 205) return 'Teal'
+  if (hue < 250) return lightness < 104 ? 'Navy Blue' : 'Blue'
+  if (hue < 290) return 'Purple'
+  if (hue < 345) return 'Pink'
+  return 'Grey'
+}
+
+export function extractDominantColors(
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+): ExtractedColors | undefined {
+  if (pixels.length < width * height * 4 || width < 12 || height < 12) return undefined
+  const edgeX = Math.floor(width * 0.08)
+  const edgeY = Math.floor(height * 0.08)
+  const borderCounts = new Map<string, number>()
+  const centerCounts = new Map<string, { count: number; rgb: [number, number, number] }>()
+  let borderTotal = 0
+  let centerTotal = 0
+
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      const offset = (y * width + x) * 4
+      const red = pixels[offset]!
+      const green = pixels[offset + 1]!
+      const blue = pixels[offset + 2]!
+      const isBorder = x < edgeX || x >= width - edgeX || y < edgeY || y >= height - edgeY
+      const isSkinTone = red > green && green > blue && red - green > 28
+        && red > 80 && green > 35 && red - green < 95 && blue < 190
+      const key = [red, green, blue].map(value => Math.floor(value / 32)).join(':')
+      if (isBorder) {
+        borderCounts.set(key, (borderCounts.get(key) ?? 0) + 1)
+        borderTotal++
+      } else if (!isSkinTone) {
+        const color = centerCounts.get(key)
+        if (color) color.count++
+        else centerCounts.set(key, { count: 1, rgb: [red, green, blue] })
+        centerTotal++
+      }
+    }
+  }
+
+  if (!centerTotal) return undefined
+  const candidates = new Map<string, number>()
+  for (const [bucket, color] of centerCounts) {
+    const name = rgbColorName(...color.rgb)
+    const centerShare = color.count / centerTotal
+    const borderShare = (borderCounts.get(bucket) ?? 0) / Math.max(1, borderTotal)
+    if (centerShare < 0.025 || centerShare <= borderShare * 0.72) continue
+    candidates.set(name, (candidates.get(name) ?? 0) + color.count)
+  }
+  const ranked = [...candidates].sort((left, right) => right[1] - left[1]).map(([name]) => name)
+  if (!ranked.length) {
+    return [...centerCounts.values()]
+      .sort((left, right) => right.count - left.count)
+      .slice(0, 4)
+      .map(({ rgb }) => rgbColorName(...rgb))
+      .filter((name, index, names) => names.indexOf(name) === index)
+      .reduce<ExtractedColors | undefined>((result, name, index) => {
+        if (!index) return { primary: name, secondary: [] }
+        result?.secondary.push(name)
+        return result
+      }, undefined)
+  }
+  return ranked.length ? { primary: ranked[0]!, secondary: ranked.slice(1, 4) } : undefined
+}
+
+async function extractImageColors(image: ImageBitmap) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 80
+  canvas.height = 96
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('This browser could not sample the garment photo.')
+  const cropWidth = image.width * 0.82
+  const cropHeight = image.height * 0.84
+  context.drawImage(image,
+    (image.width - cropWidth) / 2, (image.height - cropHeight) / 2, cropWidth, cropHeight,
+    0, 0, canvas.width, canvas.height)
+  const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height)
+  return extractDominantColors(data, width, height)
 }
 
 function encode(canvas: HTMLCanvasElement, quality: number) {
@@ -38,18 +143,24 @@ async function resize(image: ImageBitmap, edge: number, target: number) {
   return output
 }
 
-export async function processImage(original: Blob): Promise<Media> {
+export async function processImageForCatalog(original: Blob): Promise<CatalogImage> {
   validateImage(original)
   const image = await createImageBitmap(original, { imageOrientation: 'from-image' }).catch(() => {
     throw new Error('This image could not be opened. Try another file.')
   })
   try {
-    const [catalog, thumbnail] = await Promise.all([resize(image, 1600, 100_000), resize(image, 480, 40_000)])
+    const [catalog, thumbnail, colors] = await Promise.all([
+      resize(image, 1600, 100_000), resize(image, 480, 40_000), extractImageColors(image),
+    ])
     if (catalog.size > 2 * 1024 * 1024 || thumbnail.size > 512 * 1024) {
       throw new Error('This photo could not be compressed enough. Try a smaller file.')
     }
-    return { original, catalog, thumbnail }
+    return { media: { original, catalog, thumbnail }, colors: colors ?? { primary: '', secondary: [] } }
   } finally {
     image.close()
   }
+}
+
+export async function processImage(original: Blob): Promise<Media> {
+  return (await processImageForCatalog(original)).media
 }

@@ -118,6 +118,16 @@
 .viewer-stage[data-zoomed='true'] img { height: auto; }
 .viewer-tools { justify-self: center; display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: center; border-radius: var(--radius-full); padding: var(--space-1); }
 .form-page { max-width: 1152px; }
+.recognition-panel {
+  display: grid; gap: var(--space-1); margin-bottom: var(--space-3); padding: var(--space-2);
+  border: 1px solid var(--color-soft-border); border-radius: var(--radius-md); background: var(--color-porcelain);
+}
+.recognition-copy { display: flex; align-items: flex-start; gap: var(--space-1); }
+.recognition-copy > svg { margin-top: 2px; color: var(--color-champagne); }
+.recognition-copy p { margin-top: 4px; color: var(--copy-muted); font-size: var(--text-caption); }
+.recognition-panel > progress { width: 100%; height: 6px; accent-color: var(--color-graphite); }
+.field-suggestion { margin-left: var(--space-1); color: var(--copy-muted); font-size: 11px; font-weight: 600; }
+.retry-recognition { margin-top: var(--space-1); }
 .form-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: var(--space-3); align-items: start; }
 .metadata-form {
   padding: var(--space-3); border: 1px solid var(--color-soft-border);
@@ -154,6 +164,12 @@
 }
 .queue-image { display: grid; place-items: center; border-radius: var(--radius-sm); background: #eeebe5; overflow: hidden; }
 .queue-image img { width: 100%; aspect-ratio: 4/5; object-fit: cover; }
+.review-photo { margin-bottom: var(--space-2); overflow: hidden; border-radius: var(--radius-md); background: #eeebe5; }
+.review-photo img { width: 100%; max-height: 320px; object-fit: contain; }
+.queue-select { position: absolute; top: var(--space-1); right: var(--space-1); display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.queue-image { position: relative; }
+.queue-select input, .select-all-uploads input { width: 20px; height: 20px; accent-color: var(--color-obsidian); }
+.select-all-uploads { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; margin-bottom: var(--space-2); color: var(--copy-muted); font-size: var(--text-caption); }
 .queue-info { display: grid; align-content: center; gap: var(--space-1); min-width: 0; }
 .queue-progress { margin-block: var(--space-1); min-width: 0; }
 .queue-progress progress { width: 100%; max-width: 280px; height: 8px; accent-color: var(--color-graphite); }
@@ -182,6 +198,7 @@
   .department > div { padding: var(--space-1); }
   .department .icon-button { width: 32px; height: 32px; }
   .match-grid, .queue-grid, .item-layout, .form-layout { grid-template-columns: 1fr; }
+  .queue-card { grid-template-columns: minmax(88px, .38fr) 1fr; }
   .metadata-form { padding: var(--space-2); }
   .item-image > .variant-picker { top: var(--space-1); left: var(--space-1); }
   .expand-photo { bottom: var(--space-1); right: var(--space-1); }

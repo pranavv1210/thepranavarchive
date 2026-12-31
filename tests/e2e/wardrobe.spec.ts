@@ -41,6 +41,23 @@ test('a new archive starts empty and never inserts sample wardrobe pieces', asyn
   await expect(page.getByRole('link', { name: 'Catalog your first piece' })).toHaveAttribute('href', '/add')
 })
 
+test('color suggestions are editable and the corrected value is saved', async ({ page }) => {
+  await page.goto('/add')
+  await page.getByLabel('Select photos', { exact: true }).setInputFiles(
+    await photo(page, 'navy-garment.png', '#233950'),
+  )
+  const color = page.getByLabel('Primary color', { exact: true })
+  await expect(color).toHaveValue('Navy Blue')
+  await expect(page.getByText('Color suggestion · confirm').first()).toBeVisible()
+  await color.fill('Midnight Navy')
+  await page.getByLabel('Name', { exact: true }).fill('Midnight Polo')
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: 'Tops' })
+  await page.getByRole('combobox', { name: 'Subcategory', exact: true }).selectOption({ label: 'Polo Shirts' })
+  await page.getByRole('button', { name: 'Archive Piece', exact: true }).click()
+  await expect(page).toHaveURL(/\/item\/[a-z0-9-]+$/i)
+  await expect(page.getByText('Midnight Navy', { exact: true })).toBeVisible()
+})
+
 test('removes records seeded by the previous demo build without touching new items', async ({ page }) => {
   await page.addInitScript(() => {
     const request = indexedDB.open('pranav-archive', 1)
@@ -257,11 +274,11 @@ test('bulk upload saves valid pieces independently and recovers one failed write
   await expect(page.getByRole('button', { name: 'Remove notes.txt' })).toHaveCount(0)
 
   for (const [filename, name, color] of [
-    ['ready', 'Ready Polo', 'Navy'],
-    ['retry', 'Deferred Polo', 'Green'],
+    ['ready.png', 'Ready Polo', 'Navy'],
+    ['retry.png', 'Deferred Polo', 'Green'],
   ]) {
     const task = page.getByRole('article').filter({ has: page.getByRole('heading', { name: filename, exact: true }) })
-    await task.getByRole('button', { name: 'Edit Details' }).click()
+    await task.getByRole('button', { name: 'Review & Edit' }).click()
     await selectPieceMetadata(page, name, color)
     await page.getByRole('dialog').getByRole('button', { name: 'Save Details' }).click()
   }
