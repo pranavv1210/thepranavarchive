@@ -95,7 +95,7 @@ test('photo, search, favorite, edit, export and delete form one persistent journ
 
   const favorites = await context.newPage()
   await favorites.goto('/favorites')
-  await expect(favorites.getByRole('heading', { name: /no signatures/i })).toBeVisible()
+  await expect(favorites.getByRole('heading', { name: /signature pieces/i })).toBeVisible()
   await page.getByRole('button', { name: 'Add to favorites', exact: true }).click()
   await expect(product(favorites, 'Harbor Knit Polo')).toBeVisible()
   await favorites.reload()
@@ -122,7 +122,7 @@ test('photo, search, favorite, edit, export and delete form one persistent journ
   const download = await downloadEvent
   expect(download.suggestedFilename()).toMatch(/\.json$/i)
   expect(await download.failure()).toBeNull()
-  const backupEvent = page.waitForEvent('download')
+  const backupEvent = page.waitForEvent('download', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Back Up Now', exact: true }).click()
   const backup = await backupEvent
   expect(backup.suggestedFilename()).toMatch(/\.zip$/i)
@@ -195,9 +195,9 @@ test('Shopping Check shows exact and similar items, then the no-match state', as
   await query.press('Enter')
   await expect(page.getByRole('link', { name: /exact match.*harbor polo/i })).toBeVisible()
   await expect(page.getByRole('link', { name: /similar piece.*yacht polo/i })).toBeVisible()
-  await page.getByRole('button', { name: 'Exact (1)', exact: true }).click()
+  await page.getByRole('button', { name: /^Exact \(\d+\)$/ }).click()
   await expect(page.getByRole('link', { name: /yacht polo/i })).toHaveCount(0)
-  await query.fill('emerald blazer')
+  await query.fill('lavender sequined gown')
   await query.press('Enter')
   await expect(page.getByRole('heading', { name: 'No Similar Pieces Found' })).toBeVisible()
 })

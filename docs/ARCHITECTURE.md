@@ -22,6 +22,12 @@ Cloud inventory returns temporary signed read URLs. The browser downloads files 
 
 Client mutations invalidate the shared inventory snapshot. Optional Realtime messages contain an invalidation event only. Clients refetch through the protected API and replace their snapshot by item ID. Refresh on focus and polling maintain synchronization when Realtime is unavailable.
 
+## Demo mode and mobile packaging
+
+Without `VITE_ARCHIVE_MODE=cloud`, the app uses the local IndexedDB adapter and a centralized seed list from `src/data/demoWardrobe.ts`. Demo records are inserted once, receive UUIDs, and use local placeholder WebP assets. They never overwrite existing IndexedDB records and are separate from cloud inventory. Switching to cloud mode uses the existing protected Vercel/Supabase adapter.
+
+The web build includes an auto-updating PWA manifest and service worker. The `android/` directory is a Capacitor project generated from the same Vite bundle. It adds status-bar, app lifecycle/back navigation, keyboard, network, and splash integration. Gallery and camera capture use native WebView file inputs; a dedicated Capacitor Camera plugin is intentionally omitted until JDK 21 is available for that plugin release.
+
 ## Implementation order
 
 Finish the Stitch audit and screen map, establish the shared UI and service contracts, wire the local wardrobe and upload flows, then integrate the cloud adapter and verify the same user journeys against the deployment. Run lint, strict type checks, unit and API tests, browser tests, and the production build before pushing.

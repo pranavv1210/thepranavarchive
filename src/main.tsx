@@ -11,7 +11,9 @@ import './styles/settings.css'
 import { ArchiveProvider } from './app/ArchiveProvider'
 import { Shell } from './app/Shell'
 import { UploadProvider } from './app/UploadProvider'
+import { MobileShellEffects } from './app/Mobile'
 import { Categories, Category, Favorites, Home, NotFound, SearchResults, ShoppingCheck, Splash } from './features/Collections'
+import { registerSW } from 'virtual:pwa-register'
 
 const AddClothes = lazy(() => import('./features/Uploads').then(module => ({ default: module.AddClothes })))
 const BulkReview = lazy(() => import('./features/Uploads').then(module => ({ default: module.BulkReview })))
@@ -43,8 +45,10 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
 
 const root = document.getElementById('root')
 if (!root) throw new Error('The application root is missing.')
+registerSW({ immediate: true })
 createRoot(root).render(
   <StrictMode><ErrorBoundary><BrowserRouter><ArchiveProvider><UploadProvider>
+      <MobileShellEffects />
       <Routes>
         <Route path="/" element={<Splash />} />
         <Route element={<Shell />}>

@@ -1,10 +1,13 @@
 import type { Media, Metadata, WardrobeItem } from '../lib/wardrobe'
+import { demoWardrobeSeeds } from '../data/demoWardrobe'
 
 type StoredItem = Metadata & Pick<WardrobeItem, 'id' | 'created_at' | 'updated_at'> & { files: Media }
 type ImageKey = keyof Media
 type UploadGrant = { url: string }
 
-export const cloudMode = __VERCEL_BUILD__ || import.meta.env.VITE_ARCHIVE_MODE === 'cloud'
+export const archiveMode = __VERCEL_BUILD__ ? 'cloud' : (import.meta.env.VITE_ARCHIVE_MODE || 'demo')
+export const cloudMode = archiveMode === 'cloud'
+export const demoMode = !cloudMode
 
 export interface Archive {
   list(): Promise<WardrobeItem[]>
@@ -83,8 +86,50 @@ async function transaction<T>(
 const channel = !cloudMode && typeof BroadcastChannel === 'function' ? new BroadcastChannel('pranav-archive') : undefined
 const notifyLocal = () => channel?.postMessage('changed')
 
+let demoSeedPromise: Promise<void> | undefined
+
+async function seedDemoWardrobe() {
+  if (cloudMode) return
+  if (demoSeedPromise) return demoSeedPromise
+  demoSeedPromise = (async () => {
+    const records = await transaction<StoredItem[]>('readonly', (store, complete) => {
+      const request = store.getAll()
+      request.onsuccess = () => complete(request.result)
+    })
+    if (records.length > 0 || localStorage.getItem('pranav-archive-demo-seeded-v1') === 'true') return
+
+    const seeded: StoredItem[] = []
+    for (const seed of demoWardrobeSeeds) {
+      try {
+        const response = await fetch(seed.image)
+        if (!response.ok) continue
+        const blob = await response.blob()
+        const { id, image, createdAt, ...metadata } = seed
+        void image
+        seeded.push({
+          id,
+          ...metadata,
+          files: { original: blob, catalog: blob, thumbnail: blob },
+          created_at: createdAt,
+          updated_at: createdAt,
+        })
+      } catch {
+        // A missing placeholder image must not prevent the remaining demo records from loading.
+      }
+    }
+    if (!seeded.length) return
+    await transaction<void>('readwrite', (store, complete) => {
+      for (const record of seeded) store.add(record)
+      complete()
+    })
+    localStorage.setItem('pranav-archive-demo-seeded-v1', 'true')
+  })().finally(() => { demoSeedPromise = undefined })
+  return demoSeedPromise
+}
+
 const local: Archive = {
   async list() {
+    await seedDemoWardrobe()
     const records = await transaction<StoredItem[]>('readonly', (store, complete) => {
       const request = store.getAll()
       request.onsuccess = () => complete(request.result)

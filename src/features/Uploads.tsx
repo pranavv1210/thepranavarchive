@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Camera, ImagePlus, Plus, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera as CameraIcon, ImagePlus, Plus, Upload, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { categories } from '../../shared/categories'
 import { useUploads } from '../app/UploadProvider'
@@ -44,6 +44,9 @@ export function AddClothes() {
     enqueue(picks, category ? { category: category.slug } : {})
     if (picks.length + active.length > 1) navigate('/add/review')
   }
+  async function openCamera() {
+    camera.current?.click()
+  }
   return <div className="frame page form-page">
     <PageHeading title="Catalog New Piece" label="Archive Intake">
       {active.length > 0 && <Link className="text-button" to="/add/review">Review Uploads <ArrowRight size={16} /></Link>}
@@ -64,7 +67,7 @@ export function AddClothes() {
         <p className="caption muted">Select one or more images, up to 20 MB each.</p>
         <div className="actions">
           <button className="button primary" type="button" onClick={() => picker.current?.click()}><Upload size={16} /> Select Photos</button>
-          <button className="button secondary" type="button" onClick={() => camera.current?.click()}><Camera size={16} /> Camera</button>
+          <button className="button secondary" type="button" onClick={() => { void openCamera() }}><CameraIcon size={16} /> Camera</button>
         </div>
       </div>
       {task ? <div>

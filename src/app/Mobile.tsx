@@ -1,0 +1,45 @@
+import { useEffect, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { App } from '@capacitor/app'
+import { Network } from '@capacitor/network'
+import { StatusBar, Style } from '@capacitor/status-bar'
+import { SplashScreen } from '@capacitor/splash-screen'
+import { useLocation, useNavigate } from 'react-router-dom'
+
+export function MobileShellEffects() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [offline, setOffline] = useState(false)
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    let statusListener: { remove: () => Promise<void> } | undefined
+    let backListener: { remove: () => Promise<void> } | undefined
+    void StatusBar.setOverlaysWebView({ overlay: false })
+    void StatusBar.setStyle({ style: Style.Dark })
+    void StatusBar.setBackgroundColor({ color: '#F7F5F0' })
+    void SplashScreen.hide()
+
+    void App.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) document.dispatchEvent(new Event('visibilitychange'))
+    }).then(listener => { statusListener = listener })
+    void App.addListener('backButton', ({ canGoBack }) => {
+      if (pathname !== '/' && (canGoBack || window.history.length > 1)) navigate(-1)
+      else void App.exitApp()
+    }).then(listener => { backListener = listener })
+    return () => {
+      void statusListener?.remove()
+      void backListener?.remove()
+    }
+  }, [navigate, pathname])
+
+  useEffect(() => {
+    let networkListener: { remove: () => Promise<void> } | undefined
+    void Network.getStatus().then(({ connected }) => setOffline(!connected))
+    void Network.addListener('networkStatusChange', ({ connected }) => setOffline(!connected))
+      .then(listener => { networkListener = listener })
+    return () => { void networkListener?.remove() }
+  }, [])
+
+  return offline ? <div className="offline-banner" role="status">You are offline. Saved changes remain available.</div> : null
+}

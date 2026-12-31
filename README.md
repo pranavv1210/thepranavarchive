@@ -11,7 +11,25 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. Choose **Enter Archive** and add a photo to start your collection. The local app starts with an empty wardrobe. Its editorial photography comes from the Stitch reference. Local pieces and photos stay in IndexedDB in the current browser profile. The in-progress upload queue stays available while navigating within the app.
+Open the URL Vite prints. The default `demo` mode seeds a curated set of realistic placeholder pieces into IndexedDB. The demo wardrobe is isolated in `src/data/demoWardrobe.ts`; adding, editing, deleting, and favoriting pieces persists in the current browser profile without mixing with a later cloud account. Set `VITE_ARCHIVE_MODE=cloud` for the Supabase-backed build. Local pieces and photos stay in IndexedDB in demo mode, and the in-progress upload queue remains available while navigating within the app.
+
+## Install as an app
+
+The production web build is a PWA: open it in Chrome or Edge and use **Install app**. The repository also includes an Android Capacitor project.
+
+```sh
+npm run android:sync
+npm run android:debug
+```
+
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Android Studio remains available for device signing and release builds:
+
+```sh
+npm run android:open
+npm run android:release
+```
+
+The native shell provides safe-area/status-bar handling, Android back navigation, keyboard behavior, connectivity reporting, splash assets, an installable launcher identity, and HTML5 gallery/camera image selection.
 
 ## Verify
 

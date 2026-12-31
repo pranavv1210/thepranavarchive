@@ -9,3 +9,6 @@ test-results/
 !.env.example
 supabase/.temp/
 *.tsbuildinfo
+android/.gradle/
+android/build/
+android/app/build/
