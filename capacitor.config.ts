@@ -1,4 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli'
+import { loadEnv } from 'vite'
+
+const capacitorServerUrl = process.env.CAPACITOR_SERVER_URL
+  || loadEnv('production', process.cwd(), 'CAPACITOR_SERVER_URL').CAPACITOR_SERVER_URL
 
 const config: CapacitorConfig = {
   appId: 'com.pranav.archive',
@@ -7,6 +11,7 @@ const config: CapacitorConfig = {
   backgroundColor: '#F7F5F0',
   server: {
     androidScheme: 'https',
+    ...(capacitorServerUrl ? { url: capacitorServerUrl, cleartext: false } : {}),
   },
   plugins: {
     SplashScreen: {

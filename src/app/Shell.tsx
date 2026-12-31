@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react'
-import { BookOpen, CircleCheck, Heart, House, Plus, Search, Settings } from 'lucide-react'
+import { BookOpen, CircleCheck, Heart, House, ImagePlus, Plus, Search, Settings } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Skeleton } from '../components/ui'
 
@@ -57,11 +57,16 @@ export function Shell() {
     </header>
     <main id="main-content" className="main-content"><Suspense fallback={<div className="frame page"><Skeleton /></div>}><Outlet /></Suspense></main>
     <nav className="mobile-dock" aria-label="Mobile primary">
-      {destinations.map(([href, , label, Icon]) => <NavLink key={href} to={href}
+      {destinations.slice(0, 2).map(([href, , label, Icon]) => <NavLink key={href} to={href}
         aria-current={href === '/categories' && pathname.startsWith('/category/') ? 'true' : undefined}
         className={({ isActive }) => isActive || href === '/categories' && pathname.startsWith('/category/') ? 'active' : undefined}>
-        <Icon size={18} /><span>{label}</span></NavLink>)}
-      <NavLink to="/add"><Plus size={19} /><span>Add Clothes</span></NavLink>
+        <Icon size={20} strokeWidth={1.6} /><span className="visually-hidden">{label}</span></NavLink>)}
+      <NavLink to="/add" className="mobile-dock-add" aria-label="Add Photo" title="Add Photo">
+        <ImagePlus size={22} strokeWidth={1.6} />
+      </NavLink>
+      {destinations.slice(2).map(([href, , label, Icon]) => <NavLink key={href} to={href}
+        className={({ isActive }) => isActive ? 'active' : undefined}>
+        <Icon size={20} strokeWidth={1.6} /><span className="visually-hidden">{label}</span></NavLink>)}
     </nav>
   </>
 }

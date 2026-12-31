@@ -57,3 +57,26 @@ test('primary navigation and upload fields pass an automated WCAG smoke check', 
     ).toEqual([])
   }
 })
+
+test('mobile dock keeps Add Photo centered, icon-only, and directly reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/home')
+  const dock = page.getByRole('navigation', { name: 'Mobile primary' })
+  const links = dock.getByRole('link')
+  await expect(links).toHaveCount(5)
+  const center = links.nth(2)
+  await expect(center).toHaveAttribute('aria-label', 'Add Photo')
+  await expect(center).toHaveAttribute('href', '/add')
+  const centerBox = await center.boundingBox()
+  const neighborBox = await links.nth(1).boundingBox()
+  expect(centerBox).not.toBeNull()
+  expect(neighborBox).not.toBeNull()
+  expect(Math.abs(centerBox!.x + centerBox!.width / 2 - 195)).toBeLessThan(1)
+  expect(centerBox!.y).toBeLessThan(neighborBox!.y)
+  for (const link of await links.all()) {
+    const hiddenLabel = link.locator('.visually-hidden')
+    if (await hiddenLabel.count()) await expect(hiddenLabel).toHaveCSS('clip-path', 'inset(50%)')
+  }
+  await center.click()
+  await expect(page).toHaveURL(/\/add$/)
+})

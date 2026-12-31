@@ -35,6 +35,7 @@
 }
 .spotlight-photo { aspect-ratio: 5/3; overflow: hidden; border-radius: var(--radius-md); background: #eeebe5; position: relative; }
 .spotlight-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+.spotlight-placeholder { height: 100%; display: grid; align-content: center; justify-items: center; gap: var(--space-1); color: var(--copy-muted); }
 .spotlight-text { padding-right: var(--space-3); }
 .spotlight-text h2 { font-size: var(--text-display); line-height: 1.2; margin-block: var(--space-1); }
 .spotlight-text p:not(.eyebrow) { color: var(--copy-muted); }

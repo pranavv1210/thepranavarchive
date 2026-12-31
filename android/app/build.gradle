@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+def releaseSigning = [
+    storeFile: System.getenv("ARCHIVE_RELEASE_KEYSTORE"),
+    storePassword: System.getenv("ARCHIVE_RELEASE_STORE_PASSWORD"),
+    keyAlias: System.getenv("ARCHIVE_RELEASE_KEY_ALIAS"),
+    keyPassword: System.getenv("ARCHIVE_RELEASE_KEY_PASSWORD")
+]
+def releaseSigningReady = releaseSigning.values().every { it }
+
 android {
     namespace = "com.pranav.archive"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,9 +24,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            storeFile file(releaseSigning.storeFile ?: "$buildDir/unsigned-release.keystore")
+            storePassword releaseSigning.storePassword ?: ""
+            keyAlias releaseSigning.keyAlias ?: ""
+            keyPassword releaseSigning.keyPassword ?: ""
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
+            if (releaseSigningReady) signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
@@ -43,6 +60,21 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+tasks.register("validateReleaseSigning") {
+    doLast {
+        def missing = releaseSigning.findAll { !it.value }.keySet()
+        if (!missing.isEmpty()) {
+            throw new GradleException("Set the release signing environment variables before building: ${missing.join(', ')}")
+        }
+        if (!project.file(releaseSigning.storeFile).isFile()) {
+            throw new GradleException("Release keystore not found at ARCHIVE_RELEASE_KEYSTORE.")
+        }
+    }
+}
+
+tasks.matching { it.name in ["validateSigningRelease", "packageRelease", "assembleRelease", "installRelease"] }
+    .configureEach { dependsOn("validateReleaseSigning") }
 
 try {
     def servicesJSON = file('google-services.json')

@@ -5,7 +5,7 @@ import { usePreferences } from '../app/preferences'
 import { Eyebrow, PageHeading, Problem } from '../components/ui'
 import { metadataSchema, sortChoices } from '../lib/wardrobe'
 import type { Sensitivity, Sort, Variant } from '../lib/wardrobe'
-import { archive, cloudMode, demoMode } from '../services/archive'
+import { archive, cloudMode, localMode } from '../services/archive'
 import { createArchiveBackup, createCatalogExport, downloadBackup, readArchiveBackup, wardrobeBackupSources } from '../services/backup'
 
 export function Settings() {
@@ -29,7 +29,8 @@ export function Settings() {
     <div className="settings-intro"><PageHeading title="Archive Utilities" label="Private Preferences" /></div>
     <section className="settings-summary">
       <LockKeyhole size={24} /><div><Eyebrow>Private Collection</Eyebrow><h2>Pranav’s Personal Wardrobe</h2>
-        <p>{cloudMode ? 'Private cloud storage' : demoMode ? 'Demo + local browser storage' : 'Local browser storage'} · {items.length} {items.length === 1 ? 'piece' : 'pieces'}</p></div>
+        <p>{cloudMode ? 'Private cloud storage' : localMode ? 'Local browser storage · Not synchronized' : 'Private archive'}
+          {' · '}{items.length} {items.length === 1 ? 'piece' : 'pieces'}</p></div>
     </section>
     {problem && <Problem retry={() => { void reload() }}>{problem}</Problem>}
     <section className="settings-section" aria-label="Wardrobe preferences">

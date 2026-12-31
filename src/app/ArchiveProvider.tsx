@@ -2,11 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react'
 import type { WardrobeItem } from '../lib/wardrobe'
 import { archive } from '../services/archive'
+import type { RealtimeStatus } from '../services/archive'
 
 function useArchiveState() {
   const [items, setItems] = useState<WardrobeItem[]>([])
   const [loading, setLoading] = useState(true)
   const [problem, setProblem] = useState('')
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>('connecting')
   const revision = useRef(0)
 
   const reload = useCallback(async () => {
@@ -26,7 +28,15 @@ function useArchiveState() {
 
   useEffect(() => {
     void reload()
-    return archive.subscribe(() => { void reload() })
+    let refreshTimer: number | undefined
+    const unsubscribe = archive.subscribe(() => {
+      window.clearTimeout(refreshTimer)
+      refreshTimer = window.setTimeout(() => { void reload() }, 80)
+    }, setRealtimeStatus)
+    return () => {
+      unsubscribe()
+      window.clearTimeout(refreshTimer)
+    }
   }, [reload])
 
   function upsert(item: WardrobeItem) {
@@ -39,7 +49,7 @@ function useArchiveState() {
     setItems(previous => previous.filter(item => item.id !== id))
   }
 
-  return { items, loading, problem, reload, upsert, discard }
+  return { items, loading, problem, realtimeStatus, reload, upsert, discard }
 }
 
 const ArchiveContext = createContext<ReturnType<typeof useArchiveState> | null>(null)

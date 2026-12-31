@@ -34,6 +34,32 @@ async function catalogPiece(page: Page, name: string, color: string) {
   await expect(page).toHaveURL(/\/item\/[a-z0-9-]+$/i)
 }
 
+test('a new archive starts empty and never inserts sample wardrobe pieces', async ({ page }) => {
+  await page.goto('/home')
+  await expect(page.getByRole('heading', { name: 'Your Archive Awaits', exact: true })).toBeVisible()
+  await expect(page.getByRole('article')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Catalog your first piece' })).toHaveAttribute('href', '/add')
+})
+
+test('removes records seeded by the previous demo build without touching new items', async ({ page }) => {
+  await page.addInitScript(() => {
+    const request = indexedDB.open('pranav-archive', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('items', { keyPath: 'id' })
+    request.onsuccess = () => {
+      const db = request.result
+      const transaction = db.transaction('items', 'readwrite')
+      transaction.objectStore('items').add({
+        id: '00000000-0000-4000-8000-000000000001',
+        name: 'Legacy sample piece',
+      })
+      transaction.oncomplete = () => db.close()
+    }
+  })
+  await page.goto('/home')
+  await expect(page.getByRole('heading', { name: 'Your Archive Awaits', exact: true })).toBeVisible()
+  await expect(page.getByText('Legacy sample piece')).toHaveCount(0)
+})
+
 test('splash resolves and main navigation supports direct links and Back', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: 'Enter Archive', exact: true }).click()

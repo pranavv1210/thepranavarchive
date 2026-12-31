@@ -1,13 +1,15 @@
 import type { Media, Metadata, WardrobeItem } from '../lib/wardrobe'
-import { demoWardrobeSeeds } from '../data/demoWardrobe'
 
 type StoredItem = Metadata & Pick<WardrobeItem, 'id' | 'created_at' | 'updated_at'> & { files: Media }
 type ImageKey = keyof Media
 type UploadGrant = { url: string }
+const MAX_RECONNECT_ATTEMPTS = 6
 
-export const archiveMode = __VERCEL_BUILD__ ? 'cloud' : (import.meta.env.VITE_ARCHIVE_MODE || 'demo')
+export const archiveMode = __VERCEL_BUILD__ || import.meta.env.VITE_ARCHIVE_MODE !== 'local' ? 'cloud' : 'local'
 export const cloudMode = archiveMode === 'cloud'
-export const demoMode = !cloudMode
+export const localMode = archiveMode === 'local'
+
+export type RealtimeStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable' | 'offline'
 
 export interface Archive {
   list(): Promise<WardrobeItem[]>
@@ -15,7 +17,7 @@ export interface Archive {
   update(id: string, metadata: Partial<Metadata>): Promise<WardrobeItem>
   remove(id: string): Promise<void>
   cancel(id: string): Promise<void>
-  subscribe(callback: () => void): () => void
+  subscribe(callback: () => void, onStatus?: (status: RealtimeStatus) => void): () => void
 }
 
 const objectUrls = new Map<string, { updated: string; original: string; catalog: string; thumbnail: string }>()
@@ -83,57 +85,22 @@ async function transaction<T>(
   })
 }
 
-const channel = !cloudMode && typeof BroadcastChannel === 'function' ? new BroadcastChannel('pranav-archive') : undefined
+const channel = localMode && typeof BroadcastChannel === 'function' ? new BroadcastChannel('pranav-archive') : undefined
 const notifyLocal = () => channel?.postMessage('changed')
-
-let demoSeedPromise: Promise<void> | undefined
-
-async function seedDemoWardrobe() {
-  if (cloudMode) return
-  if (demoSeedPromise) return demoSeedPromise
-  demoSeedPromise = (async () => {
-    const records = await transaction<StoredItem[]>('readonly', (store, complete) => {
-      const request = store.getAll()
-      request.onsuccess = () => complete(request.result)
-    })
-    if (records.length > 0 || localStorage.getItem('pranav-archive-demo-seeded-v1') === 'true') return
-
-    const seeded: StoredItem[] = []
-    for (const seed of demoWardrobeSeeds) {
-      try {
-        const response = await fetch(seed.image)
-        if (!response.ok) continue
-        const blob = await response.blob()
-        const { id, image, createdAt, ...metadata } = seed
-        void image
-        seeded.push({
-          id,
-          ...metadata,
-          files: { original: blob, catalog: blob, thumbnail: blob },
-          created_at: createdAt,
-          updated_at: createdAt,
-        })
-      } catch {
-        // A missing placeholder image must not prevent the remaining demo records from loading.
-      }
-    }
-    if (!seeded.length) return
-    await transaction<void>('readwrite', (store, complete) => {
-      for (const record of seeded) store.add(record)
-      complete()
-    })
-    localStorage.setItem('pranav-archive-demo-seeded-v1', 'true')
-  })().finally(() => { demoSeedPromise = undefined })
-  return demoSeedPromise
-}
+const legacyDemoIds = new Set(Array.from({ length: 12 }, (_, index) =>
+  `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+))
 
 const local: Archive = {
   async list() {
-    await seedDemoWardrobe()
-    const records = await transaction<StoredItem[]>('readonly', (store, complete) => {
+    const records = await transaction<StoredItem[]>('readwrite', (store, complete) => {
       const request = store.getAll()
-      request.onsuccess = () => complete(request.result)
+      request.onsuccess = () => {
+        for (const item of request.result) if (legacyDemoIds.has(item.id)) store.delete(item.id)
+        complete(request.result.filter(item => !legacyDemoIds.has(item.id)))
+      }
     })
+    for (const id of legacyDemoIds) releaseUrls(id)
     const live = new Set(records.map(record => record.id))
     for (const id of objectUrls.keys()) if (!live.has(id)) releaseUrls(id)
     return records.map(present)
@@ -185,7 +152,8 @@ const local: Archive = {
     notifyLocal()
   },
   cancel: async () => {},
-  subscribe(callback) {
+  subscribe(callback, onStatus) {
+    onStatus?.('connected')
     channel?.addEventListener('message', callback)
     return () => channel?.removeEventListener('message', callback)
   },
@@ -243,20 +211,42 @@ const cloud: Archive = {
   },
   remove: id => api('/items/' + id, 'DELETE'),
   cancel: id => api('/uploads/' + id, 'DELETE'),
-  subscribe(callback) {
+  subscribe(callback, onStatus) {
     let disposed = false
+    let connecting = false
     let disconnect: (() => void) | undefined
-    let reconnect: number | undefined
-    const onFocus = () => { if (!document.hidden) callback() }
-    const interval = window.setInterval(onFocus, 60_000)
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onFocus)
+    let retryTimer: number | undefined
+    let refreshTimer: number | undefined
+    let retryCount = 0
+    const clearConnectionTimers = () => {
+      window.clearTimeout(retryTimer)
+      window.clearTimeout(refreshTimer)
+      retryTimer = undefined
+      refreshTimer = undefined
+    }
+    const onFocus = () => {
+      if (document.hidden) return
+      callback()
+      if (!disconnect) void connect()
+    }
+    const onOnline = () => { void connect() }
 
     async function connect() {
+      if (disposed || connecting) return
+      if (!navigator.onLine) {
+        onStatus?.('offline')
+        return
+      }
+      connecting = true
+      onStatus?.(retryCount ? 'reconnecting' : 'connecting')
       type Realtime = { url: string; key: string; token: string; topic: string; expiresAt: string | number }
       try {
         const { realtime } = await api<{ realtime: Realtime | null }>('/realtime')
-        if (!realtime || disposed) return
+        if (!realtime) {
+          onStatus?.('unavailable')
+          return
+        }
+        if (disposed) return
         const { createClient } = await import('@supabase/supabase-js')
         if (disposed) return
         const client = createClient(realtime.url, realtime.key, {
@@ -267,24 +257,58 @@ const cloud: Archive = {
         if (disposed) return
         const subscription = client.channel(realtime.topic, { config: { private: true } })
           .on('broadcast', { event: 'changed' }, callback)
-          .subscribe(status => { if (status === 'SUBSCRIBED') callback() })
+          .subscribe(status => {
+            if (disposed) return
+            if (status === 'SUBSCRIBED') {
+              retryCount = 0
+              onStatus?.('connected')
+              callback()
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              onStatus?.('reconnecting')
+              disconnect?.()
+              disconnect = undefined
+              scheduleReconnect()
+            }
+          })
         disconnect = () => { void client.removeChannel(subscription) }
         const expires = typeof realtime.expiresAt === 'number' ? realtime.expiresAt * 1000 : Date.parse(realtime.expiresAt)
-        if (Number.isFinite(expires)) reconnect = window.setTimeout(() => {
+        if (Number.isFinite(expires)) refreshTimer = window.setTimeout(() => {
           disconnect?.()
+          disconnect = undefined
           void connect()
         }, Math.max(10_000, expires - Date.now() - 30_000))
-      } catch {
-        // Focus and periodic refresh keep updates available when Realtime is unavailable.
+      } catch (error) {
+        if (!disposed) {
+          console.warn('Archive Realtime connection failed', error instanceof Error ? error.name : 'Unknown')
+          onStatus?.('reconnecting')
+          scheduleReconnect()
+        }
+      } finally {
+        connecting = false
       }
     }
+    function scheduleReconnect() {
+      if (disposed || retryTimer !== undefined || !navigator.onLine) return
+      if (retryCount >= MAX_RECONNECT_ATTEMPTS) {
+        onStatus?.('unavailable')
+        return
+      }
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(retryCount++, 5))
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined
+        void connect()
+      }, delay)
+    }
     void connect()
+    window.addEventListener('focus', onFocus)
+    window.addEventListener('online', onOnline)
+    document.addEventListener('visibilitychange', onFocus)
     return () => {
       disposed = true
       disconnect?.()
-      window.clearInterval(interval)
-      window.clearTimeout(reconnect)
+      clearConnectionTimers()
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener('online', onOnline)
       document.removeEventListener('visibilitychange', onFocus)
     }
   },

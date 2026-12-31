@@ -5,10 +5,12 @@ import { Network } from '@capacitor/network'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { useArchive } from './ArchiveProvider'
 
 export function MobileShellEffects() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const { realtimeStatus } = useArchive()
   const [offline, setOffline] = useState(false)
 
   useEffect(() => {
@@ -41,5 +43,8 @@ export function MobileShellEffects() {
     return () => { void networkListener?.remove() }
   }, [])
 
-  return offline ? <div className="offline-banner" role="status">You are offline. Saved changes remain available.</div> : null
+  const notice = offline ? 'You are offline. Changes cannot be saved.'
+    : realtimeStatus === 'reconnecting' ? 'Reconnecting live updates…'
+      : realtimeStatus === 'unavailable' ? 'Live updates are unavailable. Reopen the archive to refresh.' : ''
+  return notice ? <div className="offline-banner" role="status">{notice}</div> : null
 }

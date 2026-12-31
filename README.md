@@ -11,23 +11,25 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. The default `demo` mode seeds a curated set of realistic placeholder pieces into IndexedDB. The demo wardrobe is isolated in `src/data/demoWardrobe.ts`; adding, editing, deleting, and favoriting pieces persists in the current browser profile without mixing with a later cloud account. Set `VITE_ARCHIVE_MODE=cloud` for the Supabase-backed build. Local pieces and photos stay in IndexedDB in demo mode, and the in-progress upload queue remains available while navigating within the app.
+Open the URL Vite prints. The app defaults to the protected cloud API; the supplied publishable key is public configuration only and does not authorize access to the private wardrobe. The owner-protected API also requires server-side Supabase credentials and Cloudflare Access settings. Use the configured protected archive origin for live data. `VITE_ARCHIVE_MODE=local` is reserved for isolated browser tests and stores only items added in that browser; it never seeds demo records or syncs with the cloud.
 
 ## Install as an app
 
-The production web build is a PWA: open it in Chrome or Edge and use **Install app**. The repository also includes an Android Capacitor project.
+The production web build is a PWA: open it in Chrome or Edge and use **Install app**. The repository also includes an Android Capacitor project. See [Android installation](docs/ANDROID_INSTALLATION.md) for the secure hosted-origin setup, signed release workflow, APK path, and installation steps.
 
 ```sh
 npm run android:sync
 npm run android:debug
 ```
 
-The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Android Studio remains available for device signing and release builds:
+The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Release builds require a private signing keystore and the environment variables documented in [Android installation](docs/ANDROID_INSTALLATION.md):
 
 ```sh
 npm run android:open
 npm run android:release
 ```
+
+Live use requires the Supabase migration and server-side secrets plus the Cloudflare Access owner gateway. The Android WebView must point at the same HTTPS Access-protected origin; a publishable key alone is not sufficient.
 
 The native shell provides safe-area/status-bar handling, Android back navigation, keyboard behavior, connectivity reporting, splash assets, an installable launcher identity, and HTML5 gallery/camera image selection.
 

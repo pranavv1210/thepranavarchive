@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, CircleCheck, Plus } from 'lucide-react'
+import { ArrowRight, CircleCheck, Plus, Shirt } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { categories } from '../../shared/categories'
 import { useArchive } from '../app/ArchiveProvider'
@@ -41,7 +41,7 @@ export function Splash() {
 }
 
 export function Home() {
-  const { items } = useArchive()
+  const { items, loading, problem, reload } = useArchive()
   const [preferences] = usePreferences()
   const [filters, setFilters] = useState<Filters>({})
   const [sort, setSort] = useState<Sort>()
@@ -70,18 +70,23 @@ export function Home() {
       </div>
       <section className="spotlight">
         <div className="spotlight-photo">
-          <img src={featured?.clean_image_url ?? images + 'blazer.webp'} alt={featured?.name ?? 'Tailored charcoal wool blazer'} />
+          {featured ? <img src={featured.clean_image_url} alt={featured.name} loading="lazy" />
+            : <div className="spotlight-placeholder"><Shirt size={36} strokeWidth={1.3} aria-hidden="true" />
+              <span className="eyebrow">{loading ? 'Loading your collection' : problem ? 'Archive unavailable' : 'Your archive awaits'}</span></div>}
           {featured && <div className="spotlight-label glass"><span>{featured.name}</span>
             <Link className="button primary" to={'/item/' + featured.id}>View Piece <ArrowRight size={16} /></Link></div>}
         </div>
         <div className="spotlight-text">
           <Eyebrow>{featured ? 'Recently Added · Collection Spotlight' : 'Collection Spotlight'}</Eyebrow>
-          <h2>{featured?.name ?? 'Tailored restraint, built to last.'}</h2>
+          <h2>{featured?.name ?? (loading ? 'Opening your private archive.'
+            : problem ? 'Your archive is temporarily unavailable.' : 'Your first piece starts here.')}</h2>
           <p>{featured ? [featured.subcategory, featured.primary_color, featured.brand].filter(Boolean).join(' · ')
-            : 'Build a personal collection around the pieces you return to again and again.'}</p>
-          <Link className="text-button" to={featured ? '/item/' + featured.id : '/add'}>
+            : loading ? 'Your collection will appear here.'
+              : problem ? 'Reconnect to retrieve your private wardrobe.'
+                : 'Add a garment, pair of shoes, or accessory to begin your personal archive.'}</p>
+          {!loading && !problem && <Link className="text-button" to={featured ? '/item/' + featured.id : '/add'}>
             {featured ? 'Explore this piece' : 'Catalog your first piece'} <ArrowRight size={16} />
-          </Link>
+          </Link>}
         </div>
       </section>
       <section className="wardrobe-section" aria-labelledby="wardrobe-heading">
@@ -89,9 +94,10 @@ export function Home() {
           <Link className="text-button" to="/favorites">Favorites <ArrowRight size={16} /></Link></div>
         <CollectionControls items={items} count={results.length} filters={filters} onFilter={setFilters}
           sort={sort ?? preferences.sort} onSort={setSort} />
-        <CollectionState items={results} empty={<Empty title={items.length ? 'No Matching Pieces' : 'Your Archive Awaits'}
-          description={items.length ? 'Adjust your filters to see more of your wardrobe.' : 'Catalog your garments, footwear and accessories.'}
-          link="/add" action="Add Clothes" />} />
+        {loading ? <Skeleton /> : problem ? <Problem retry={() => { void reload() }}>{problem}</Problem>
+          : <CollectionState items={results} empty={<Empty title={items.length ? 'No Matching Pieces' : 'Your Archive Awaits'}
+            description={items.length ? 'Adjust your filters to see more of your wardrobe.' : 'Catalog your garments, footwear and accessories.'}
+            link="/add" action="Add Clothes" />} />}
       </section>
       <section className="editorial shopping-promo" style={{ backgroundImage: 'linear-gradient(90deg,#141414e8,#14141455),url(/images/shopping.webp)' }}>
         <div className="editorial-content"><Eyebrow>Shopping Check</Eyebrow><h2>Already in your archive?</h2>
@@ -129,7 +135,7 @@ export function Categories() {
 export function Category() {
   const { slug } = useParams()
   const category = categories.find(entry => entry.slug === slug)
-  const { items } = useArchive()
+  const { items, loading, problem, reload } = useArchive()
   const [preferences] = usePreferences()
   const [params, setParams] = useSearchParams()
   const [filters, setFilters] = useState<Filters>({})
@@ -156,13 +162,14 @@ export function Category() {
     </nav>
     <CollectionControls items={scoped} count={results.length} filters={applied} onFilter={changeFilters} department={category.slug}
       sort={sort ?? preferences.sort} onSort={setSort} />
-    <CollectionState items={results} empty={<Empty title="No Pieces in This View"
-      description="Clear your filters or catalog a piece for this collection." link={'/add?category=' + category.slug} action="Add to Collection" />} />
+    {loading ? <Skeleton /> : problem ? <Problem retry={() => { void reload() }}>{problem}</Problem>
+      : <CollectionState items={results} empty={<Empty title="No Pieces in This View"
+        description="Clear your filters or catalog a piece for this collection." link={'/add?category=' + category.slug} action="Add to Collection" />} />}
   </div>
 }
 
 export function SearchResults() {
-  const { items } = useArchive()
+  const { items, loading, problem, reload } = useArchive()
   const [preferences] = usePreferences()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') || ''
@@ -180,13 +187,14 @@ export function SearchResults() {
     </div>
     <CollectionControls items={items} count={results.length} filters={filters} onFilter={setFilters}
       sort={sort ?? preferences.sort} onSort={setSort} />
-    <CollectionState items={results} empty={<Empty symbol="search" title={searched ? 'No Matching Pieces' : 'Start Typing to Search'}
-      description={searched ? 'Try another color, brand, or fabric, or clear your filters.' : 'Search by name, color, category, brand, or other details.'} />} />
+    {loading ? <Skeleton /> : problem ? <Problem retry={() => { void reload() }}>{problem}</Problem>
+      : <CollectionState items={results} empty={<Empty symbol="search" title={searched ? 'No Matching Pieces' : 'Start Typing to Search'}
+        description={searched ? 'Try another color, brand, or fabric, or clear your filters.' : 'Search by name, color, category, brand, or other details.'} />} />}
   </div>
 }
 
 export function Favorites() {
-  const { items } = useArchive()
+  const { items, loading, problem, reload } = useArchive()
   const [preferences] = usePreferences()
   const [filters, setFilters] = useState<Filters>({})
   const [sort, setSort] = useState<Sort>()
@@ -196,8 +204,9 @@ export function Favorites() {
     <PageHeading title="Signature Pieces" label="Most-Loved Treasures" />
     <CollectionControls items={favorites} count={results.length} filters={filters} onFilter={setFilters}
       sort={sort ?? preferences.sort} onSort={setSort} />
-    <CollectionState items={results} empty={<Empty title={favorites.length ? 'No Matching Favorites' : 'No Signatures Saved Yet'}
-      description="Tap the heart on a piece to keep it close." link="/home" action="Browse Wardrobe" />} />
+    {loading ? <Skeleton /> : problem ? <Problem retry={() => { void reload() }}>{problem}</Problem>
+      : <CollectionState items={results} empty={<Empty title={favorites.length ? 'No Matching Favorites' : 'No Signatures Saved Yet'}
+        description="Tap the heart on a piece to keep it close." link="/home" action="Browse Wardrobe" />} />}
   </div>
 }
 
