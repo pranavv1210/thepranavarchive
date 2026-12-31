@@ -36,6 +36,8 @@ In **Settings**, choose **Back Up Now** for a ZIP containing metadata and all im
 
 ## Project references
 
+Install Git LFS and run `git lfs pull` to download the large source reference files if they are missing from your checkout.
+
 - [Stitch design audit](docs/DESIGN_REFERENCE_AUDIT.md)
 - [Screen implementation matrix](docs/SCREEN_IMPLEMENTATION_MATRIX.md)
 - [Architecture](docs/ARCHITECTURE.md)

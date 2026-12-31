@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>THE PRANAV ARCHIVE — Loading States</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;1,6..96,400&amp;family=Manrope:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'warm-ivory': '#F7F5F0',
+        'porcelain-white': '#FCFBF8',
+        'pure-white': '#FFFFFF',
+        'obsidian': '#141414',
+        'charcoal': '#242424',
+        'graphite': '#383838',
+        'muted-grey': '#858585',
+        'soft-border': '#E7E4DE',
+        'champagne': '#B8A58A',
+        'success': '#3D6B4E',
+        'on-success': '#FFFFFF',
+        'warning': '#9C7A3C',
+        'on-warning': '#161616',
+        'error': '#A64444',
+        'on-error': '#FFFFFF',
+        'light-primary': '#141414',
+        'light-on-primary': '#FCFBF8',
+        'light-primary-container': '#E7E4DE',
+        'light-on-primary-container': '#141414',
+        'light-secondary': '#383838',
+        'light-on-secondary': '#FCFBF8',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141414',
+        'light-surface-variant': '#FCFBF8',
+        'light-on-surface-variant': '#383838',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#FCFBF8',
+        'light-surface-container': '#F2EFE8',
+        'light-surface-container-high': '#E7E4DE',
+        'light-outline': '#858585',
+        'light-outline-variant': '#E7E4DE',
+        'dark-primary': '#FCFBF8',
+        'dark-on-primary': '#141414',
+        'dark-primary-container': '#383838',
+        'dark-on-primary-container': '#FCFBF8',
+        'dark-secondary': '#B8A58A',
+        'dark-on-secondary': '#141414',
+        'dark-surface': '#141414',
+        'dark-on-surface': '#F7F5F0',
+        'dark-surface-variant': '#242424',
+        'dark-on-surface-variant': '#E7E4DE',
+        'dark-surface-container-lowest': '#0E0E0E',
+        'dark-surface-container-low': '#1C1C1C',
+        'dark-surface-container': '#242424',
+        'dark-surface-container-high': '#383838',
+        'dark-outline': '#858585',
+        'dark-outline-variant': '#383838',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'DEFAULT': '16px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '8px',
+        'sm': '16px',
+        'md': '24px',
+        'lg': '32px',
+        'xl': '40px',
+        '2xl': '48px',
+        '3xl': '64px',
+        '4xl': '80px',
+        '5xl': '96px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'heading': ['"Bodoni Moda"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'caption': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '500' }],
+        'display-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'heading': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'caption': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '180ms',
+        'surface-enter': '260ms',
+        'surface-exit': '180ms',
+        'image-reveal': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'image-reveal': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+        'image-reveal': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body text-body antialiased min-h-[1024px] pb-3xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <header class="sticky top-0 z-40 bg-porcelain-white/85 backdrop-blur-xl border-b border-light-outline-variant">
+    <div class="max-w-[1440px] mx-auto px-sm md:px-lg h-[72px] flex items-center justify-between">
+      <a href="../02-home/HomeWardrobe.html" class="flex items-center gap-xs">
+        <span class="font-display text-heading text-light-on-surface">THE PRANAV</span>
+        <span class="font-caption text-caption uppercase tracking-widest text-light-on-surface-variant">ARCHIVE</span>
+      </a>
+      <span class="font-caption text-caption uppercase tracking-widest text-light-on-surface-variant">Loading States</span>
+    </div>
+  </header>
+
+  <main class="max-w-[1440px] mx-auto px-sm md:px-lg pt-xl space-y-xl">
+    <div class="space-y-xs">
+      <span class="font-caption text-caption uppercase tracking-widest text-light-on-surface-variant">Restrained Motion</span>
+      <h1 class="font-display text-display-mobile md:text-display text-light-on-surface">Loading &amp; Processing States</h1>
+    </div>
+
+    <!-- Search Loading + Saving + Image Processing Strip -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-md">
+      <section class="p-md rounded-xl bg-porcelain-white border border-light-outline-variant space-y-xs">
+        <p class="font-caption text-caption uppercase tracking-widest text-light-on-surface-variant">Search Loading</p>
+        <div class="flex items-center gap-xs text-light-on-surface">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+          <span class="font-body text-body font-medium">Searching 48 pieces…</span>
+        </div>
+        <div class="h-1.5 w-full rounded-full bg-light-surface-container overflow-hidden">
+          <div class="h-full w-1/2 bg-light-primary rounded-full animate-pulse"></div>
+        </div>
+      </section>
+
+      <section class="p-md rounded-xl bg-porcelain-white border border-light-outline-variant space-y-xs">
+        <p class="font-caption text-caption uppercase tracking-widest text-light-on-surface-variant">Upload &amp; Image Processing</p>
+        <div class="flex items-center gap-xs text-light-on-surface">
+          <i data-lucide="sparkles" class="w-4 h-4 animate-pulse"></i>
+          <span class="font-body text-body font-medium">Removing backdrop · 68%</span>
+        </div>
+        <div class="h-1.5 w-full rounded-full bg-light-surface-container overflow-hidden">
+          <div class="h-full w-2/3 bg-light-primary rounded-full"></div>
+        </div>
+      </section>
+
+      <section class="p-md rounded-xl bg-porcelain-white border border-light-outline-variant space-y-xs">
+        <p class="font-caption text-caption uppercase tracking-widest text-light-on-surface-variant">Saving Changes</p>
+        <div class="flex items-center gap-xs text-light-on-surface">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+          <span class="font-body text-body font-medium">Saving to archive…</span>
+        </div>
+        <p class="font-caption text-caption text-light-on-surface-variant">Syncing metadata &amp; studio crop</p>
+      </section>
+    </div>
+
+    <!-- Hero Skeleton -->
+    <div class="h-[220px] rounded-xl bg-light-surface-container-high animate-pulse border border-light-outline-variant p-lg flex flex-col justify-end gap-xs">
+      <div class="h-3 w-32 rounded-full bg-light-outline-variant"></div>
+      <div class="h-8 w-64 rounded-full bg-light-outline-variant"></div>
+    </div>
+
+    <!-- 3:4 Grid Skeleton -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-sm md:gap-md">
+      <div class="space-y-xs animate-pulse">
+        <div class="aspect-[3/4] rounded-lg bg-light-surface-container-high border border-light-outline-variant"></div>
+        <div class="h-4 w-3/4 rounded-full bg-light-outline-variant"></div>
+        <div class="h-3 w-1/2 rounded-full bg-light-outline-variant"></div>
+      </div>
+      <div class="space-y-xs animate-pulse">
+        <div class="aspect-[3/4] rounded-lg bg-light-surface-container-high border border-light-outline-variant"></div>
+        <div class="h-4 w-3/4 rounded-full bg-light-outline-variant"></div>
+        <div class="h-3 w-1/2 rounded-full bg-light-outline-variant"></div>
+      </div>
+      <div class="space-y-xs animate-pulse">
+        <div class="aspect-[3/4] rounded-lg bg-light-surface-container-high border border-light-outline-variant"></div>
+        <div class="h-4 w-3/4 rounded-full bg-light-outline-variant"></div>
+        <div class="h-3 w-1/2 rounded-full bg-light-outline-variant"></div>
+      </div>
+      <div class="space-y-xs animate-pulse">
+        <div class="aspect-[3/4] rounded-lg bg-light-surface-container-high border border-light-outline-variant"></div>
+        <div class="h-4 w-3/4 rounded-full bg-light-outline-variant"></div>
+        <div class="h-3 w-1/2 rounded-full bg-light-outline-variant"></div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    lucide.createIcons();
+  </script>
+
+
+</body></html>

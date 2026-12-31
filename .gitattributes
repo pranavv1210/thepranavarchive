@@ -1,0 +1,18 @@
+# Exact Stitch reference files stored in Git LFS.
+/design-reference/stitch_the_pranav_archive_wardrobe/04_category_detail_shirts/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/04_category_detail_shirts/images/image_3.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/05_search_results/images/image_1.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/05_search_results/images/image_2.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/06_clothing_item_detail/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/06_clothing_item_detail/images/image_1.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/06_clothing_item_detail/images/image_2.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/07_add_clothes_upload/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/08_bulk_upload_review/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/09_edit_clothing_item/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/10_favorites/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/10_favorites/images/image_2.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/10_favorites/images/image_4.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/11_shopping_check/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/11_shopping_check/images/image_2.png filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/12_full_screen_image_viewer/code.html filter=lfs diff=lfs merge=lfs -text
+/design-reference/stitch_the_pranav_archive_wardrobe/15_delete_confirmation/code.html filter=lfs diff=lfs merge=lfs -text
