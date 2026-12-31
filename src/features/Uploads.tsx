@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Camera as CameraIcon, ImagePlus, Plus, Sparkles, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera as CameraIcon, ImagePlus, Plus, Scissors, Sparkles, Upload, X } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { categories } from '../../shared/categories'
 import { useUploads } from '../app/UploadProvider'
@@ -10,6 +10,8 @@ import { metadataSchema } from '../lib/wardrobe'
 import { imageAccept } from '../services/images'
 import type { Metadata } from '../lib/wardrobe'
 import type { SuggestedField } from '../services/recognition'
+import { segmentationLabels, segmentationModelSize } from '../services/segmentation'
+import type { GarmentTarget } from '../services/segmentation'
 
 const stageLabels = {
   selected: 'Selected', processing: 'Processing photo', ready: 'Ready to archive',
@@ -17,12 +19,19 @@ const stageLabels = {
 }
 
 function QueueProgress({ task }: { task: UploadTask }) {
+  const segmentationLoading = task.segmentationStatus === 'loading' && Boolean(task.originalMedia)
   return <div className="queue-progress">
     <p className="caption" role="status">{stageLabels[task.stage]}{task.stage === 'uploading' ? ' · ' + task.progress + '%' : ''}</p>
     {(task.stage === 'processing' || task.stage === 'analyzing' || task.stage === 'uploading') && <progress
       max={100} value={task.stage === 'uploading' ? task.progress : undefined} aria-label={stageLabels[task.stage]} />}
+    {segmentationLoading && <progress max={100} value={task.segmentationProgress}
+      aria-label="Downloading or running local background removal" />}
     {task.error && <Problem>{task.error}</Problem>}
     {task.recognitionError && <Problem>{task.recognitionError}</Problem>}
+    {segmentationLoading && <p className="caption muted">Removing the background on this device…</p>}
+    {task.segmentationStatus === 'cancelled' &&
+      <p className="caption muted">The original will be used; the current local analysis may finish in the background.</p>}
+    {task.segmentationError && <Problem>{task.segmentationError}</Problem>}
   </div>
 }
 
@@ -49,10 +58,77 @@ function RecognitionPanel({ enabled, state, progress, onEnable }: {
   </section>
 }
 
+function SegmentationPanel({ enabled, state, warning, onEnable }: {
+  enabled: boolean
+  state: 'idle' | 'loading' | 'ready' | 'error'
+  warning: string
+  onEnable: () => void
+}) {
+  return <section className="recognition-panel segmentation-panel" aria-label="On-device garment background removal">
+    <div className="recognition-copy">
+      <Scissors size={18} strokeWidth={1.6} aria-hidden="true" />
+      <div><strong>{enabled ? 'Garment cutouts on this device' : 'Create clean garment cutouts'}</strong>
+        <p>{state === 'loading' ? 'Preparing the local model or processing a garment. The selected photo stays on this device.'
+          : state === 'error' ? 'Background removal failed. Keep the original photo, or retry after checking the connection and available memory.'
+            : state === 'ready' ? 'The local model is ready. Review every white-background cutout before saving.'
+              : enabled ? 'The model downloads only when a photo is selected. Garment photos are never sent for analysis.'
+                : `Optional first use downloads a ${segmentationModelSize} clothing model. Processing is local; photos are never sent for analysis. Hangers and flat-lay photos may be less reliable.`}</p>
+      </div>
+    </div>
+    {!enabled && <button className="button secondary" type="button" onClick={onEnable}>Enable local cutouts</button>}
+    {warning && <p className="caption muted" role="status">{warning}</p>}
+  </section>
+}
+
+function ImageTreatmentReview({ task, onOriginal, onProcessed, onRegion, retry }: {
+  task: UploadTask
+  onOriginal: () => void
+  onProcessed: () => void
+  onRegion: (target: GarmentTarget) => void
+  retry: () => void
+}) {
+  if (!task.preview || task.segmentationStatus === 'disabled') return null
+  const regions = task.segmentationAreas?.flatMap((area, index) => area > 0
+    ? [{ target: (index + 1) as GarmentTarget, area }] : []) ?? []
+  const busy = task.stage !== 'ready'
+  return <section className="segmentation-review" aria-label="Original and processed photos">
+    <div className="segmentation-preview-grid">
+      <figure><img src={task.preview} alt={`Original photo of ${task.file.name}`} loading="lazy" /><figcaption>Original</figcaption></figure>
+      {task.processedPreview
+        ? <figure><img src={task.processedPreview} alt={`White-background cutout of ${task.file.name}`} loading="lazy" /><figcaption>White background</figcaption></figure>
+        : <figure className="segmentation-pending"><span>{task.segmentationStatus === 'loading'
+          ? 'Processing on this device…' : task.segmentationStatus === 'cancelled'
+            ? 'Using the original photo' : 'No clean cutout yet'}</span></figure>}
+    </div>
+    {task.segmentationStatus === 'loading' && <div className="actions segmentation-controls">
+      <button type="button" className="button secondary" disabled={busy} onClick={onOriginal}>
+        Keep original and continue
+      </button>
+    </div>}
+    {task.segmentationStatus === 'suggested' && <div className="actions segmentation-controls">
+      <button type="button" className={'button ' + (task.useProcessed ? 'primary' : 'secondary')}
+        aria-pressed={task.useProcessed} disabled={busy} onClick={onProcessed}>Use white background</button>
+      <button type="button" className={'button ' + (!task.useProcessed ? 'primary' : 'secondary')}
+        aria-pressed={!task.useProcessed} disabled={busy} onClick={onOriginal}>Keep original</button>
+    </div>}
+    {regions.length > 1 && <label className="field segmentation-region">
+      Detected clothing class
+      <select aria-label="Detected clothing class" disabled={busy} value={task.segmentationTarget ?? ''}
+        onChange={event => { if (event.target.value) onRegion(Number(event.target.value) as GarmentTarget) }}>
+        {regions.map(({ target }) => <option key={target} value={target}>{segmentationLabels[target]}</option>)}
+      </select>
+    </label>}
+    {task.segmentationStatus === 'failed' && <button className="button secondary" type="button"
+      disabled={busy} onClick={retry}>Retry background removal</button>}
+  </section>
+}
+
 export function AddClothes() {
   const {
     tasks, enqueue, save, discard, retryProcessing, retryRecognition, saving,
     recognitionEnabled, modelState, modelProgress, enableRecognition, author,
+    segmentationEnabled, segmentationModelState, enableSegmentation,
+    segmentationWarning, retrySegmentation, selectGarmentRegion, selectOriginalImage, selectProcessedImage,
   } = useUploads()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -80,7 +156,11 @@ export function AddClothes() {
     <PageHeading title="Catalog New Piece" label="Archive Intake">
       {active.length > 0 && <Link className="text-button" to="/add/review">Review Uploads <ArrowRight size={16} /></Link>}
     </PageHeading>
-    <RecognitionPanel enabled={recognitionEnabled} state={modelState} progress={modelProgress} onEnable={() => { void enableRecognition() }} />
+    <div className="upload-model-panels">
+      <RecognitionPanel enabled={recognitionEnabled} state={modelState} progress={modelProgress} onEnable={() => { void enableRecognition() }} />
+      <SegmentationPanel enabled={segmentationEnabled} state={segmentationModelState} warning={segmentationWarning}
+        onEnable={() => { void enableSegmentation() }} />
+    </div>
     <div className="form-layout">
       <div className={'upload-drop' + (dragging ? ' is-dragging' : '')} onDragOver={event => { event.preventDefault(); setDragging(true) }}
         onDragLeave={() => setDragging(false)} onDrop={event => {
@@ -92,7 +172,7 @@ export function AddClothes() {
           onChange={event => { if (event.target.files) select(event.target.files); event.target.value = '' }} />
         <input ref={camera} type="file" accept={imageAccept} capture="environment" className="visually-hidden" aria-label="Capture photo"
           onChange={event => { if (event.target.files) select(event.target.files); event.target.value = '' }} />
-        {task?.preview ? <img className="upload-preview" src={task.preview} alt={task.file.name} /> : <ImagePlus size={32} />}
+        {task?.preview ? <img className="upload-preview" src={task.useProcessed && task.processedPreview ? task.processedPreview : task.preview} alt={task.file.name} /> : <ImagePlus size={32} />}
         <h2>{task?.file.name ?? 'Drag or Select Garment Photos'}</h2>
         <p className="caption muted">Select one or more images, up to 20 MB each.</p>
         <div className="actions">
@@ -102,6 +182,11 @@ export function AddClothes() {
       </div>
       {task ? <div>
         <QueueProgress task={task} />
+        <ImageTreatmentReview task={task}
+          onOriginal={() => selectOriginalImage(task.id)}
+          onProcessed={() => selectProcessedImage(task.id)}
+          onRegion={target => { void selectGarmentRegion(task.id, target) }}
+          retry={() => { void retrySegmentation(task.id) }} />
         {task.recognition === 'failed' && <button className="button secondary retry-recognition" onClick={() => retryRecognition(task.id)}>
           Retry image suggestions
         </button>}
@@ -111,7 +196,9 @@ export function AddClothes() {
           save={async metadata => {
           const [id] = await save([{ id: task.id, metadata }])
           if (id && activePage.current) navigate('/item/' + id)
-        }} busy={saving} submitLabel={saving ? 'Archiving…' : task.attempted ? 'Retry Upload' : 'Archive Piece'}
+        }} busy={saving}
+        submitLabel={saving ? 'Archiving…' : task.segmentationStatus === 'loading' ? 'Archive Original'
+          : task.attempted ? 'Retry Upload' : 'Archive Piece'}
         cancel={<button type="button" className="button secondary" disabled={saving} onClick={() => { void discard(task.id) }}>Remove Photo</button>} />
         : task.stage === 'failed' && <div className="actions">
           {task.preview && <button className="button secondary" onClick={() => retryProcessing(task.id)}>Retry Processing</button>}
@@ -128,6 +215,8 @@ export function BulkReview() {
   const {
     tasks, enqueue, save, discard, retryProcessing, retryRecognition, saving, author, batchEdit,
     recognitionEnabled, modelState, modelProgress, enableRecognition,
+    segmentationEnabled, segmentationModelState, enableSegmentation,
+    segmentationWarning, retrySegmentation, selectGarmentRegion, selectOriginalImage, selectProcessedImage,
   } = useUploads()
   const [editing, setEditing] = useState<UploadTask>()
   const [batchOpen, setBatchOpen] = useState(false)
@@ -155,7 +244,11 @@ export function BulkReview() {
   }
   return <div className="frame page">
     <Link className="text-button back-link" to="/add"><ArrowLeft size={16} /> Back to Upload</Link>
-    <RecognitionPanel enabled={recognitionEnabled} state={modelState} progress={modelProgress} onEnable={() => { void enableRecognition() }} />
+    <div className="upload-model-panels">
+      <RecognitionPanel enabled={recognitionEnabled} state={modelState} progress={modelProgress} onEnable={() => { void enableRecognition() }} />
+      <SegmentationPanel enabled={segmentationEnabled} state={segmentationModelState} warning={segmentationWarning}
+        onEnable={() => { void enableSegmentation() }} />
+    </div>
     <PageHeading title="Bulk Upload Review" label="Archive Intake">
       <div className="actions">
         <input type="file" ref={input} className="visually-hidden" multiple accept={imageAccept} aria-label="Add more photos"
@@ -169,6 +262,8 @@ export function BulkReview() {
         </button>
         <button className="button primary" disabled={!eligible.length || saving} onClick={submit}>{saving ? 'Saving…' : 'Save Ready Pieces'}</button>
       </div>
+      {eligible.some(task => task.segmentationStatus === 'loading') &&
+        <p className="caption muted">Pieces still being processed save with their original photos.</p>}
     </PageHeading>
     {notice && <Problem>{notice}</Problem>}
     {complete > 0 && <div className="collection-tools">
@@ -183,7 +278,7 @@ export function BulkReview() {
       link="/add" action="Select Photos" /> : <div className="queue-grid">
       {tasks.map(task => <article className="queue-card" key={task.id}>
         <div className="queue-image">
-          {task.preview ? <img src={task.preview} alt="" loading="lazy" /> : <ImagePlus size={24} />}
+          {task.preview ? <img src={task.useProcessed && task.processedPreview ? task.processedPreview : task.preview} alt="" loading="lazy" /> : <ImagePlus size={24} />}
           {task.media && ['ready', 'failed'].includes(task.stage) && <label className="queue-select">
             <input type="checkbox" aria-label={'Select ' + (task.metadata.name || task.file.name)}
               checked={selected.includes(task.id)} onChange={() => setSelected(current => current.includes(task.id)
@@ -214,7 +309,11 @@ export function BulkReview() {
       </article>)}
     </div>}
     {edited && <Dialog title="Piece Details" onClose={() => setEditing(undefined)}>
-      {edited.preview && <div className="review-photo"><img src={edited.preview} alt={edited.file.name} /></div>}
+      <ImageTreatmentReview task={edited}
+        onOriginal={() => selectOriginalImage(edited.id)}
+        onProcessed={() => selectProcessedImage(edited.id)}
+        onRegion={target => { void selectGarmentRegion(edited.id, target) }}
+        retry={() => { void retrySegmentation(edited.id) }} />
       <MetadataForm initial={edited.metadata} suggestedFields={edited.suggestedFields}
         onDraftChange={(metadata, fields) => author(edited.id, metadata, fields)}
         submitLabel="Save Details" save={metadata => {

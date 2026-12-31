@@ -7,18 +7,21 @@ import { detailFields, metadataSchema } from '../lib/wardrobe'
 import type { Metadata } from '../lib/wardrobe'
 import type { SuggestedField } from '../services/recognition'
 
-export function MetadataForm({ initial, save, busy, submitLabel, cancel, children, suggestedFields = [], onDraftChange }: {
+export function MetadataForm({ initial, save, busy, submitDisabled, submitLabel, cancel, children, suggestedFields = [], onDraftChange }: {
   initial: Metadata; save: (metadata: Metadata) => void | Promise<void>
-  busy?: boolean; submitLabel: string; cancel?: ReactNode; children?: ReactNode
+  busy?: boolean; submitDisabled?: boolean; submitLabel: string; cancel?: ReactNode; children?: ReactNode
   suggestedFields?: readonly SuggestedField[]
   onDraftChange?: (metadata: Metadata, fields: SuggestedField[]) => void
 }) {
-  const { register, control, setValue, handleSubmit, formState: { errors } } = useForm<Metadata>({
+  const { register, control, setValue, reset, handleSubmit, formState: { errors } } = useForm<Metadata>({
     defaultValues: initial, resolver: zodResolver(metadataSchema),
   })
   const { dirtyFields } = useFormState({ control })
   const draft = useWatch({ control })
   const previousDraft = useRef('')
+  useEffect(() => {
+    reset(initial, { keepDirtyValues: true })
+  }, [initial, reset])
   useEffect(() => {
     const currentDraft = JSON.stringify([draft, dirtyFields])
     if (previousDraft.current === currentDraft) return
@@ -68,7 +71,8 @@ export function MetadataForm({ initial, save, busy, submitLabel, cancel, childre
         <input maxLength={120} aria-label={label} aria-description={suggestionDescription(key)} {...register(key)} /></label>)}
       <label className="field full">Description<textarea rows={3} maxLength={2000} {...register('description')} /></label>
       {children}
-      <div className="actions form-actions full">{cancel}<button className="button primary" type="submit">{submitLabel}</button></div>
+      <div className="actions form-actions full">{cancel}<button className="button primary" type="submit"
+        disabled={busy || submitDisabled}>{submitLabel}</button></div>
     </fieldset>
   </form>
 }

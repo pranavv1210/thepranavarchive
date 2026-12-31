@@ -27,6 +27,15 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,svg,webp,woff2}'],
+        runtimeCaching: [{
+          urlPattern: /\.wasm$/,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'archive-local-model-runtime',
+            cacheableResponse: { statuses: [0, 200] },
+            expiration: { maxEntries: 4, maxAgeSeconds: 31_536_000 },
+          },
+        }],
       },
     }),
   ],

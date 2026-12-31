@@ -197,18 +197,35 @@ button.chip[aria-pressed='true'] { background: var(--color-obsidian); color: var
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; position: fixed;
     inset: auto var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom)) var(--space-1);
     max-width: 480px; margin-inline: auto;
-    padding: var(--space-1); z-index: 8; border: 1px solid var(--color-soft-border); border-radius: var(--radius-xl);
-    background: #fcfbf8f8; box-shadow: 0 4px 18px #1414140d;
+    padding: var(--space-1); z-index: 8; isolation: isolate;
+    border: 1px solid #ffffffb8; border-radius: var(--radius-xl);
+    background: linear-gradient(155deg, #fffefaed, #f7f5f0e8 72%, #eeebe5e8);
+    box-shadow: 0 10px 30px #14141412, inset 0 1px 0 #ffffffd9, inset 0 -1px 0 #14141408;
+    -webkit-backdrop-filter: blur(16px) saturate(1.08);
+    backdrop-filter: blur(16px) saturate(1.08);
+  }
+  .mobile-dock::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: linear-gradient(115deg, #ffffff66 0%, transparent 48%, #ffffff26 100%);
+    pointer-events: none;
   }
   .mobile-dock a { min-height: 48px; display: grid; place-items: center; padding: 4px 2px;
-    border-radius: var(--radius-sm); color: var(--copy-muted); transition: color var(--state) var(--ease), background-color var(--state) var(--ease); }
-  .mobile-dock a:is(.active,[aria-current='page']) { color: var(--color-obsidian); background: #eeebe5; }
+    position: relative; z-index: 1; border-radius: var(--radius-sm); color: var(--copy-muted);
+    transition: color var(--state) var(--ease), background-color var(--state) var(--ease), transform var(--state) var(--ease); }
+  .mobile-dock a:is(.active,[aria-current='page']) { color: var(--color-obsidian); background: #1414140b; }
   .mobile-dock .mobile-dock-add {
     width: 56px; height: 56px; min-height: 56px; justify-self: center; align-self: center;
-    transform: translateY(-7px); border: 1px solid #242424; border-radius: 50%;
-    background: var(--color-obsidian); color: var(--color-porcelain);
+    transform: translateY(-7px); border: 1px solid #ffffff4a; border-radius: 50%;
+    background: linear-gradient(145deg, #383838, var(--color-obsidian) 72%);
+    color: var(--color-porcelain);
+    box-shadow: 0 5px 14px #14141424, inset 0 1px 0 #ffffff26, inset 0 -1px 0 #00000038;
   }
-  .mobile-dock .mobile-dock-add:is(.active,[aria-current='page']) { background: var(--color-graphite); color: var(--color-white); }
+  .mobile-dock .mobile-dock-add:is(.active,[aria-current='page']) {
+    background: linear-gradient(145deg, #48443f, var(--color-obsidian) 76%); color: var(--color-white);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mobile-dock { background: #fcfbf8f5; }
+  }
 }
 @media (max-width: 767px) {
   :root { --text-display: 32px; }

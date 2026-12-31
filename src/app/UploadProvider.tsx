@@ -3,10 +3,12 @@ import type { ReactNode } from 'react'
 import { emptyMetadata } from '../lib/wardrobe'
 import type { Media, Metadata } from '../lib/wardrobe'
 import { archive } from '../services/archive'
-import { processImageForCatalog, validateImage } from '../services/images'
+import { processImageForCatalog, processSegmentedImage, validateImage } from '../services/images'
 import type { ExtractedColors } from '../services/images'
 import { hasRecognitionConsent, recognizeImage, saveRecognitionConsent } from '../services/recognition'
 import type { RecognitionProgress, SuggestedField } from '../services/recognition'
+import { hasSegmentationConsent, saveSegmentationConsent, segmentGarment, selectGarmentTarget } from '../services/segmentation'
+import type { GarmentTarget, SegmentationProgress, SegmentationResult } from '../services/segmentation'
 import { message, useArchive } from './ArchiveProvider'
 
 type Stage = 'selected' | 'processing' | 'analyzing' | 'ready' | 'uploading' | 'saved' | 'failed' | 'cancelled'
@@ -14,6 +16,10 @@ type ModelState = 'idle' | 'loading' | 'ready' | 'error'
 export type UploadTask = {
   id: string; file: File; preview?: string; media?: Media; metadata: Metadata; stage: Stage
   progress: number; error?: string; attempted?: boolean
+  originalMedia?: Media; processedMedia?: Media; processedPreview?: string; useProcessed: boolean
+  segmentationLabels?: Uint8Array; segmentationAreas?: SegmentationResult['areas']; segmentationTarget?: GarmentTarget
+  segmentationStatus: 'disabled' | 'loading' | 'suggested' | 'uncertain' | 'failed' | 'cancelled'
+  segmentationError?: string; segmentationProgress?: number
   recognition: 'disabled' | 'loading' | 'suggested' | 'uncertain' | 'failed'
   recognitionError?: string
   suggestedFields: SuggestedField[]
@@ -27,10 +33,15 @@ function useQueue() {
   const [recognitionEnabled, setRecognitionEnabled] = useState(hasRecognitionConsent)
   const [modelState, setModelState] = useState<ModelState>('idle')
   const [modelProgress, setModelProgress] = useState(0)
+  const [segmentationEnabled, setSegmentationEnabled] = useState(hasSegmentationConsent)
+  const [segmentationModelState, setSegmentationModelState] = useState<ModelState>('idle')
+  const [segmentationWarning, setSegmentationWarning] = useState('')
   const current = useRef<UploadTask[]>([])
   const processing = useRef(0)
   const submission = useRef(false)
+  const segmentationRequests = useRef(new Map<string, () => void>())
   const consent = useRef(recognitionEnabled)
+  const segmentationConsent = useRef(segmentationEnabled)
   const [saving, setSaving] = useState(false)
 
   function replace(next: UploadTask[]) {
@@ -90,6 +101,66 @@ function useQueue() {
     }
   }
 
+  async function segmentTask(id: string, file: Blob) {
+    if (!segmentationConsent.current) return
+    patch(id, { segmentationStatus: 'loading', segmentationError: undefined, segmentationProgress: undefined })
+    setSegmentationModelState('loading')
+    try {
+      const request = segmentGarment(file, (progress: SegmentationProgress) => {
+        const task = current.current.find(entry => entry.id === id)
+        if (task?.segmentationStatus !== 'loading' || task.stage !== 'ready') return
+        setSegmentationModelState(progress.status === 'ready' ? 'ready' : 'loading')
+        if (progress.progress !== undefined) patch(id, { segmentationProgress: progress.progress })
+        if (progress.message) setSegmentationWarning(progress.message)
+      })
+      segmentationRequests.current.set(id, request.cancel)
+      let result: SegmentationResult
+      try {
+        result = await request
+      } finally {
+        segmentationRequests.current.delete(id)
+      }
+      const target = selectGarmentTarget(result.areas)
+      if (!target) throw new Error('No garment region was clear enough to process. Keep the original or retry with a closer photo.')
+      const task = current.current.find(entry => entry.id === id)
+      if (task?.segmentationStatus !== 'loading' || task.stage !== 'ready') return
+      const processed = await processSegmentedImage(file, { labels: result.labels, target })
+      const latest = current.current.find(entry => entry.id === id)
+      if (latest?.segmentationStatus !== 'loading' || latest.stage !== 'ready') return
+      if (latest.processedPreview) URL.revokeObjectURL(latest.processedPreview)
+      const processedPreview = URL.createObjectURL(processed.media.catalog)
+      const colorFields: SuggestedField[] = processed.colors.primary
+        && !latest.editedFields.includes('primary_color') ? ['primary_color', 'secondary_colors'] : []
+      patch(id, {
+        processedMedia: processed.media,
+        processedPreview,
+        segmentationLabels: result.labels,
+        segmentationAreas: result.areas,
+        segmentationTarget: target,
+        useProcessed: true,
+        media: processed.media,
+        metadata: {
+          ...latest.metadata,
+          ...(processed.colors.primary && !latest.editedFields.includes('primary_color')
+            ? { primary_color: processed.colors.primary, secondary_colors: processed.colors.secondary }
+            : {}),
+        },
+        suggestedFields: [...new Set([...task.suggestedFields, ...colorFields])],
+        segmentationStatus: 'suggested',
+        segmentationError: undefined,
+      })
+      setSegmentationModelState('ready')
+    } catch (error) {
+      const task = current.current.find(entry => entry.id === id)
+      if (task?.segmentationStatus !== 'loading' || task.stage !== 'ready') return
+      patch(id, {
+        segmentationStatus: 'failed',
+        segmentationError: message(error),
+      })
+      setSegmentationModelState('error')
+    }
+  }
+
   function pump() {
     while (processing.current < 2) {
       const task = current.current.find(entry => entry.stage === 'selected')
@@ -103,6 +174,7 @@ function useQueue() {
         if (!currentTask) return
         patch(id, {
           media,
+          originalMedia: media,
           metadata: {
             ...currentTask.metadata,
             ...(colors.primary ? { primary_color: colors.primary, secondary_colors: colors.secondary } : {}),
@@ -111,6 +183,7 @@ function useQueue() {
           stage: 'ready',
         })
         if (consent.current) await recognizeTask(id, file)
+        if (segmentationConsent.current) await segmentTask(id, file)
       }).catch(error => patch(id, { stage: 'failed', error: message(error) }))
         .finally(() => { processing.current--; pump() })
     }
@@ -126,18 +199,25 @@ function useQueue() {
         const preview = URL.createObjectURL(file)
         return {
           id, file, metadata, preview, stage: 'selected', progress: 0,
+          useProcessed: false,
+          segmentationStatus: segmentationConsent.current ? 'loading' : 'disabled',
           recognition: consent.current ? 'loading' : 'disabled',
           suggestedFields: [], confidence: {}, editedFields,
         }
       } catch (error) {
         return {
           id, file, metadata, stage: 'failed', progress: 0, error: message(error),
+          useProcessed: false,
+          segmentationStatus: 'disabled',
           recognition: 'disabled', suggestedFields: [], confidence: {}, editedFields,
         }
       }
     })
     const retained = current.current.filter(task => task.stage !== 'saved')
-    for (const task of current.current) if (task.stage === 'saved' && task.preview) URL.revokeObjectURL(task.preview)
+    for (const task of current.current) if (task.stage === 'saved') {
+      if (task.preview) URL.revokeObjectURL(task.preview)
+      if (task.processedPreview) URL.revokeObjectURL(task.processedPreview)
+    }
     replace([...retained, ...incoming])
     pump()
   }
@@ -145,6 +225,8 @@ function useQueue() {
   async function discard(id: string) {
     const task = current.current.find(entry => entry.id === id)
     if (!task || task.stage === 'uploading') return
+    segmentationRequests.current.get(id)?.()
+    segmentationRequests.current.delete(id)
     if (task.attempted && task.stage !== 'saved') {
       patch(id, { stage: 'cancelled', error: undefined })
       try { await archive.cancel(id) } catch (error) {
@@ -153,6 +235,7 @@ function useQueue() {
       }
     }
     if (task.preview) URL.revokeObjectURL(task.preview)
+    if (task.processedPreview) URL.revokeObjectURL(task.processedPreview)
     replace(current.current.filter(entry => entry.id !== id))
   }
 
@@ -185,6 +268,84 @@ function useQueue() {
         await recognizeTask(task.id, task.file)
       }
     }
+  }
+
+  async function enableSegmentation() {
+    if (!segmentationConsent.current) {
+      if (!saveSegmentationConsent()) {
+        setSegmentationModelState('error')
+        return
+      }
+      segmentationConsent.current = true
+      setSegmentationEnabled(true)
+    }
+    setSegmentationModelState('loading')
+    const pendingTasks = current.current.filter(task => task.originalMedia
+      && task.segmentationStatus !== 'suggested' && task.stage === 'ready')
+    if (!pendingTasks.length) setSegmentationModelState('idle')
+    for (const task of pendingTasks) await segmentTask(task.id, task.file)
+  }
+
+  async function retrySegmentation(id: string) {
+    const task = current.current.find(entry => entry.id === id)
+    if (!task?.originalMedia || task.stage !== 'ready' || !segmentationConsent.current) return
+    await segmentTask(id, task.file)
+  }
+
+  async function selectGarmentRegion(id: string, target: GarmentTarget) {
+    const task = current.current.find(entry => entry.id === id)
+    if (!task?.segmentationLabels || !task.originalMedia || !task.segmentationAreas?.[target - 1]) return
+    patch(id, { segmentationStatus: 'loading', segmentationError: undefined, segmentationProgress: undefined })
+    try {
+      const processed = await processSegmentedImage(task.file, { labels: task.segmentationLabels, target })
+      const currentTask = current.current.find(entry => entry.id === id)
+      if (currentTask?.segmentationStatus !== 'loading' || currentTask.stage !== 'ready') return
+      if (currentTask.processedPreview) URL.revokeObjectURL(currentTask.processedPreview)
+      const processedPreview = URL.createObjectURL(processed.media.catalog)
+      const colorFields: SuggestedField[] = processed.colors.primary
+        && !currentTask.editedFields.includes('primary_color') ? ['primary_color', 'secondary_colors'] : []
+      patch(id, {
+        processedMedia: processed.media,
+        processedPreview,
+        segmentationTarget: target,
+        useProcessed: true,
+        media: processed.media,
+        metadata: {
+          ...currentTask.metadata,
+          ...(processed.colors.primary && !currentTask.editedFields.includes('primary_color')
+            ? { primary_color: processed.colors.primary, secondary_colors: processed.colors.secondary }
+            : {}),
+        },
+        suggestedFields: [...new Set([...currentTask.suggestedFields, ...colorFields])],
+        segmentationStatus: 'suggested',
+        stage: 'ready',
+      })
+    } catch (error) {
+      const currentTask = current.current.find(entry => entry.id === id)
+      if (currentTask?.segmentationStatus !== 'loading' || currentTask.stage !== 'ready') return
+      patch(id, { segmentationStatus: 'suggested', segmentationError: message(error) })
+    }
+  }
+
+  function selectOriginalImage(id: string) {
+    const task = current.current.find(entry => entry.id === id)
+    if (!task?.originalMedia || task.stage !== 'ready') return
+    const cancelSegmentation = task.segmentationStatus === 'loading' ? segmentationRequests.current.get(id) : undefined
+    patch(id, {
+      media: task.originalMedia,
+      useProcessed: false,
+      ...(task.segmentationStatus === 'loading'
+        ? { segmentationStatus: 'cancelled' as const, segmentationError: undefined }
+        : {}),
+    })
+    cancelSegmentation?.()
+    segmentationRequests.current.delete(id)
+  }
+
+  function selectProcessedImage(id: string) {
+    const task = current.current.find(entry => entry.id === id)
+    if (!task?.processedMedia || task.stage !== 'ready') return
+    patch(id, { media: task.processedMedia, useProcessed: true })
   }
 
   function author(id: string, metadata: Metadata, fields: SuggestedField[]) {
@@ -223,7 +384,21 @@ function useQueue() {
       const task = current.current.find(entry => entry.id === id)
       return task?.media && (task.stage === 'ready' || task.stage === 'failed')
     })
-    for (const { id, metadata } of jobs) patch(id, { stage: 'uploading', attempted: true, metadata, error: undefined, progress: 0 })
+    for (const { id, metadata } of jobs) {
+      const task = current.current.find(entry => entry.id === id)
+      patch(id, {
+        stage: 'uploading',
+        attempted: true,
+        metadata,
+        error: undefined,
+        progress: 0,
+        ...(task?.segmentationStatus === 'loading' ? { segmentationStatus: 'cancelled' as const } : {}),
+      })
+      if (task?.segmentationStatus === 'loading') {
+        segmentationRequests.current.get(id)?.()
+        segmentationRequests.current.delete(id)
+      }
+    }
     async function worker() {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const { id, metadata } = job
@@ -250,7 +425,10 @@ function useQueue() {
 
   return {
     tasks, enqueue, save, saving, discard, retryProcessing, retryRecognition, author,
+    retrySegmentation, selectGarmentRegion, selectOriginalImage, selectProcessedImage,
     recognitionEnabled, modelState, modelProgress, enableRecognition, batchEdit,
+    segmentationEnabled, segmentationModelState, enableSegmentation,
+    segmentationWarning,
   }
 }
 
