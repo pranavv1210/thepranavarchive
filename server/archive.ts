@@ -14,7 +14,7 @@ import type { Category } from "../shared/categories";
 
 const PAGE_SIZE = 80;
 const IMAGE_URL_SECONDS = 900;
-const STORAGE_BUCKET = "wardrobe";
+const STORAGE_BUCKET = "wardrobe-images";
 const originalExtensions = {
   "image/jpeg": "jpg",
   "image/png": "png",

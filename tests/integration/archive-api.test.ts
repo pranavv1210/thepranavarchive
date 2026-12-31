@@ -195,13 +195,13 @@ describe("private Supabase image verification", () => {
           clean_image_path: paths.catalog, thumbnail_image_path: paths.thumbnail,
         });
       }
-      if (url.pathname === "/storage/v1/object/sign/wardrobe") {
+      if (url.pathname === "/storage/v1/object/sign/wardrobe-images") {
         if (init?.method !== "POST") throw new Error("Expected read URL signing request");
         return Response.json(Object.values(paths).map((path) => ({
-          path, signedURL: `/object/sign/wardrobe/${path}?token=fixture`,
+          path, signedURL: `/object/sign/wardrobe-images/${path}?token=fixture`,
         })));
       }
-      if (url.pathname.startsWith("/storage/v1/object/wardrobe/")) {
+      if (url.pathname.startsWith("/storage/v1/object/wardrobe-images/")) {
         const isOriginal = url.pathname.endsWith(".jpg");
         if (missingThumbnail && url.pathname.endsWith(paths.thumbnail)) {
           return Response.json({ message: "Object missing" }, { status: 404 });
@@ -222,7 +222,10 @@ describe("private Supabase image verification", () => {
     expect(item).not.toHaveProperty("original_image_path");
     const requested = calls.mock.calls.map(([url]) => String(url));
     const finalize = requested.findIndex((url) => url.endsWith("/rpc/wardrobe_finalize_upload"));
-    expect(requested.slice(0, finalize).filter((url) => url.includes("/storage/v1/object/wardrobe/"))).toHaveLength(3);
+    expect(requested.slice(0, finalize).filter((url) =>
+      url.includes("/storage/v1/object/wardrobe-images/"))).toHaveLength(3);
+    expect(requested.some((url) =>
+      url.includes("/storage/v1/object/sign/wardrobe-images"))).toBe(true);
   });
 
   it.each([
