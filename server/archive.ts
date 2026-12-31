@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { ArchiveError } from "./errors";
+import { ArchiveError } from "./errors.js";
 import {
   filesSchema,
   filterFields,
@@ -9,8 +9,8 @@ import {
   type Metadata,
   type Variant,
   variants,
-} from "./validation";
-import type { Category } from "../shared/categories";
+} from "./validation.js";
+import type { Category } from "../shared/categories.js";
 
 const PAGE_SIZE = 80;
 const IMAGE_URL_SECONDS = 900;

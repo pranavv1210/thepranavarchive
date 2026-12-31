@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { createArchiveData, type ArchiveData } from "./archive";
-import { authorizeCron, authorizeOwner, createRealtimeSession } from "./authorization";
-import { ArchiveError } from "./errors";
-import { listQuerySchema, metadataPatchSchema, uploadRequestSchema, uuidSchema } from "./validation";
+import { createArchiveData, type ArchiveData } from "./archive.js";
+import { authorizeCron, authorizeOwner, createRealtimeSession } from "./authorization.js";
+import { ArchiveError } from "./errors.js";
+import { listQuerySchema, metadataPatchSchema, uploadRequestSchema, uuidSchema } from "./validation.js";
 
 const noCache = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const MAX_JSON_BYTES = 32 * 1024;

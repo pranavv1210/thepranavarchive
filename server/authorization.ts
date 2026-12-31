@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
-import { ArchiveError } from "./errors";
+import { ArchiveError } from "./errors.js";
 
 const remoteKeySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 const realtimeTopic = "wardrobe:changes";
