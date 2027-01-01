@@ -25,7 +25,7 @@ adb install -r android\app\build\outputs\apk\debug\app-debug.apk
 
 Alternatively, copy the APK to the phone, open it from the Files app, and allow installation from that source when Android asks. A debug APK is signed with the debug key and is for development.
 
-The optional local clothing cutout model is not bundled in the APK. Enabling it downloads about 176 MiB once; model inference stays on-device. See [image recognition and cutout limitations](./IMAGE_RECOGNITION.md) before using it on a lower-memory phone.
+The optional AI model weights and WebAssembly runtimes are excluded from the APK. The hosted app downloads the selected model/runtime only when its optional feature is enabled; cutouts require WebGPU and never fall back to CPU inference. Set `CAPACITOR_SERVER_URL` to the deployed HTTPS app origin for sign-in, archive access, and optional model downloads. See [image recognition and cutout limitations](./IMAGE_RECOGNITION.md) before enabling local AI on a lower-memory phone.
 
 ## Build a signed personal release APK
 

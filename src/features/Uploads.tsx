@@ -30,7 +30,7 @@ function QueueProgress({ task }: { task: UploadTask }) {
     {task.recognitionError && <Problem>{task.recognitionError}</Problem>}
     {segmentationLoading && <p className="caption muted">Removing the background on this device…</p>}
     {task.segmentationStatus === 'cancelled' &&
-      <p className="caption muted">The original will be used; the current local analysis may finish in the background.</p>}
+      <p className="caption muted">The original will be used; local analysis was cancelled.</p>}
     {task.segmentationError && <Problem>{task.segmentationError}</Problem>}
   </div>
 }

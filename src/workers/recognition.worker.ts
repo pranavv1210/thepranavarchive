@@ -4,6 +4,7 @@ import {
   CLIPTextModelWithProjection,
   CLIPVisionModelWithProjection,
   RawImage,
+  Tensor,
   dot,
   env,
 } from '@huggingface/transformers'
@@ -27,10 +28,22 @@ const scope = self
 env.allowLocalModels = false
 env.allowRemoteModels = true
 env.useBrowserCache = true
+if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1
 
 let models: ModelSet | undefined
 let modelPromise: Promise<ModelSet> | undefined
 let queue = Promise.resolve()
+
+function disposeTensors(value: unknown, seen = new Set<object>()) {
+  if (value instanceof Tensor) {
+    value.dispose()
+    return
+  }
+  if (!value || typeof value !== 'object' || seen.has(value)
+    || ArrayBuffer.isView(value) || value instanceof ArrayBuffer) return
+  seen.add(value)
+  for (const child of Object.values(value)) disposeTensors(child, seen)
+}
 
 function progress(id: number, data: ProgressInfo) {
   scope.postMessage({
@@ -62,8 +75,22 @@ function loadModels(id: number) {
       padding: 'max_length',
       truncation: true,
     })
-    const textOutput = await textModel(tokens)
-    const textEmbeddings: number[][] = textOutput.text_embeds.normalize().tolist()
+    let textEmbeddings: number[][]
+    try {
+      const textOutput = await textModel(tokens)
+      try {
+        const normalized = textOutput.text_embeds.normalize()
+        try {
+          textEmbeddings = normalized.tolist()
+        } finally {
+          normalized.dispose()
+        }
+      } finally {
+        disposeTensors(textOutput)
+      }
+    } finally {
+      disposeTensors(tokens)
+    }
     models = { processor, visionModel, textEmbeddings }
     scope.postMessage({ id, type: 'progress', progress: { status: 'ready' } })
     return models
@@ -75,11 +102,29 @@ function loadModels(id: number) {
 }
 
 async function infer(id: number, file: Blob) {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+  if (memory !== undefined && memory < 4) {
+    throw new Error('Local suggestions are disabled on this low-memory device. You can still enter details manually.')
+  }
   const loaded = await loadModels(id)
   const image = await RawImage.read(file)
+  let imageVector: number[]
   const imageInputs = await loaded.processor(image)
-  const imageOutput = await loaded.visionModel(imageInputs)
-  const imageVector: number[] = imageOutput.image_embeds.normalize().tolist()[0]
+  try {
+    const imageOutput = await loaded.visionModel(imageInputs)
+    try {
+      const normalized = imageOutput.image_embeds.normalize()
+      try {
+        imageVector = normalized.tolist()[0]!
+      } finally {
+        normalized.dispose()
+      }
+    } finally {
+      disposeTensors(imageOutput)
+    }
+  } finally {
+    disposeTensors(imageInputs)
+  }
   const scores = loaded.textEmbeddings.map(vector => dot(imageVector, vector))
   return suggestionsFromPredictions(recognitionCandidates.map((candidate, index) => ({
     label: candidate.label,

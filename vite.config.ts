@@ -33,13 +33,18 @@ export default defineConfig({
       workbox: {
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,svg,webp,woff2}'],
+        globIgnores: [
+          '**/vendor/litert/**',
+          '**/assets/recognition.worker-*.js',
+          '**/assets/ort-wasm-*.wasm',
+        ],
         runtimeCaching: [{
           urlPattern: /\.wasm$/,
           handler: 'CacheFirst',
           options: {
             cacheName: 'archive-local-model-runtime',
             cacheableResponse: { statuses: [0, 200] },
-            expiration: { maxEntries: 4, maxAgeSeconds: 31_536_000 },
+            expiration: { maxEntries: 1, maxAgeSeconds: 2_592_000 },
           },
         }],
       },

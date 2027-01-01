@@ -1,5 +1,6 @@
 import { categories } from '../../shared/categories'
 import type { Metadata } from '../lib/wardrobe'
+import type { CancellablePromise } from './ai-scheduler'
 
 export const recognitionModel = 'Xenova/mobileclip_s0'
 export const recognitionRevision = '757d59c9c6870a76a4b0306f05f5061bca15c39f'
@@ -176,17 +177,29 @@ function getWorker() {
     }
   }
   worker.onerror = () => {
-    for (const request of pending.values()) request.reject(new Error('On-device recognition stopped unexpectedly.'))
-    pending.clear()
-    worker?.terminate()
-    worker = undefined
+    stopWorker(new Error('On-device recognition stopped unexpectedly.'))
   }
   return worker
 }
 
-export function recognizeImage(file: Blob, onProgress?: (progress: RecognitionProgress) => void) {
+function stopWorker(error: Error) {
+  const current = worker
+  worker = undefined
+  if (current) {
+    current.onmessage = null
+    current.onerror = null
+    current.terminate()
+  }
+  for (const request of pending.values()) request.reject(error)
+  pending.clear()
+}
+
+export function recognizeImage(
+  file: Blob,
+  onProgress?: (progress: RecognitionProgress) => void,
+): CancellablePromise<RecognitionResult> {
   const id = ++requestId
-  return new Promise<RecognitionResult>((resolve, reject) => {
+  const request = new Promise<RecognitionResult>((resolve, reject) => {
     pending.set(id, { resolve, reject, onProgress })
     try {
       getWorker().postMessage({ id, file })
@@ -195,6 +208,17 @@ export function recognizeImage(file: Blob, onProgress?: (progress: RecognitionPr
       reject(error instanceof Error ? error : new Error('On-device recognition could not start.'))
     }
   })
+  return Object.assign(request, {
+    cancel: () => {
+      if (pending.has(id)) stopWorker(abortError())
+    },
+  })
+}
+
+function abortError() {
+  const error = new Error('Image suggestions were cancelled.')
+  error.name = 'AbortError'
+  return error
 }
 
 export function hasRecognitionConsent() {

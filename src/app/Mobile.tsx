@@ -15,6 +15,7 @@ export function MobileShellEffects() {
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
+    let disposed = false
     let statusListener: { remove: () => Promise<void> } | undefined
     let backListener: { remove: () => Promise<void> } | undefined
     void StatusBar.setOverlaysWebView({ overlay: false })
@@ -23,24 +24,41 @@ export function MobileShellEffects() {
     void SplashScreen.hide()
 
     void App.addListener('appStateChange', ({ isActive }) => {
+      document.dispatchEvent(new Event(isActive ? 'archive-resume' : 'archive-pause'))
       if (isActive) document.dispatchEvent(new Event('visibilitychange'))
-    }).then(listener => { statusListener = listener })
+    }).then(listener => {
+      if (disposed) void listener.remove()
+      else statusListener = listener
+    })
     void App.addListener('backButton', ({ canGoBack }) => {
       if (pathname !== '/' && (canGoBack || window.history.length > 1)) navigate(-1)
       else void App.exitApp()
-    }).then(listener => { backListener = listener })
+    }).then(listener => {
+      if (disposed) void listener.remove()
+      else backListener = listener
+    })
     return () => {
+      disposed = true
       void statusListener?.remove()
       void backListener?.remove()
     }
   }, [navigate, pathname])
 
   useEffect(() => {
+    let disposed = false
     let networkListener: { remove: () => Promise<void> } | undefined
-    void Network.getStatus().then(({ connected }) => setOffline(!connected))
+    void Network.getStatus().then(({ connected }) => {
+      if (!disposed) setOffline(!connected)
+    })
     void Network.addListener('networkStatusChange', ({ connected }) => setOffline(!connected))
-      .then(listener => { networkListener = listener })
-    return () => { void networkListener?.remove() }
+      .then(listener => {
+        if (disposed) void listener.remove()
+        else networkListener = listener
+      })
+    return () => {
+      disposed = true
+      void networkListener?.remove()
+    }
   }, [])
 
   const notice = offline ? 'You are offline. Changes cannot be saved.'

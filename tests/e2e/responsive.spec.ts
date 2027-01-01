@@ -31,7 +31,7 @@ for (const viewport of viewports) {
     page.on('console', message => { if (message.type() === 'error') runtimeErrors.push(message.text()) })
 
     for (const { path, name } of routes) {
-      await page.goto(path)
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
       await expect(page.getByRole('main')).toBeVisible()
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
