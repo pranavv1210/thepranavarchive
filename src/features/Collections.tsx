@@ -6,6 +6,7 @@ import { useArchive } from '../app/ArchiveProvider'
 import { usePreferences } from '../app/preferences'
 import { CollectionControls, CollectionState } from '../components/collection'
 import { Empty, Eyebrow, PageHeading, Problem, SearchBox, Skeleton } from '../components/ui'
+import { BrandMark } from '../components/BrandMark'
 import { collectionTitle, selectItems, shoppingMatches } from '../lib/wardrobe'
 import type { Filters, Sort } from '../lib/wardrobe'
 
@@ -23,7 +24,7 @@ export function Splash() {
       <img src={images + 'splash-desktop.webp'} alt="" fetchPriority="high" />
     </picture>
     <div className="splash-top">
-      <span className="eyebrow">Private Archive</span>
+      <div className="splash-brand"><BrandMark variant="light" /><span className="eyebrow">Private Archive</span></div>
       <Link className="button translucent splash-check" to="/shopping-check"><CircleCheck size={16} /> Check Before Buying</Link>
     </div>
     <div className="splash-content">

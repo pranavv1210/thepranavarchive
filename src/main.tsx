@@ -15,6 +15,7 @@ import { UploadProvider } from './app/UploadProvider'
 import { MobileShellEffects } from './app/Mobile'
 import { Categories, Category, Favorites, Home, NotFound, SearchResults, ShoppingCheck, Splash } from './features/Collections'
 import { SignIn } from './features/SignIn'
+import { BrandMark } from './components/BrandMark'
 import { localMode } from './services/archive'
 import { registerSW } from 'virtual:pwa-register'
 
@@ -60,8 +61,12 @@ function ArchiveApplication() {
 function AuthenticatedApplication() {
   const { client, loading, problem, session } = useAuth()
   if (localMode) return <ArchiveApplication />
-  if (loading) return <main className="auth-screen" role="status">Checking your private archive…</main>
-  if (!client) return <main className="auth-screen"><p className="problem" role="alert">{problem}</p></main>
+  if (loading) return <main className="auth-screen" role="status">
+    <div className="auth-loading"><BrandMark className="auth-loading-mark" /><span>Checking your private archive…</span></div>
+  </main>
+  if (!client) return <main className="auth-screen"><div className="auth-loading">
+    <BrandMark className="auth-loading-mark" /><p className="problem" role="alert">{problem}</p>
+  </div></main>
   return session ? <ArchiveApplication /> : <SignIn client={client} />
 }
 

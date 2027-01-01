@@ -10,6 +10,8 @@
 .splash-top, .splash-content { position: relative; }
 .splash-top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-1); }
 .splash-top .eyebrow { color: #e7e4de; }
+.splash-brand { display: flex; align-items: center; gap: var(--space-1); }
+.splash-brand img { width: 48px; height: 40px; object-fit: contain; }
 .splash-content { max-width: 640px; padding-top: var(--space-8); }
 .splash-content h1 { margin-top: var(--space-2); }
 .splash-content em { color: #e1d5c3; font-weight: 400; }
@@ -187,13 +189,15 @@
   min-height: 100svh; display: grid; place-items: center; padding: var(--space-2);
   background: radial-gradient(ellipse at 50% 0, #ebe5d8, var(--color-warm-ivory) 62%);
 }
+.auth-loading { display: grid; justify-items: center; gap: var(--space-2); }
+.auth-loading-mark { width: 76px; height: 64px; object-fit: contain; }
 .auth-card {
   width: min(100%, 440px); display: grid; gap: var(--space-2); padding: var(--space-4);
   border: 1px solid var(--color-soft-border); border-radius: var(--radius-xl);
   background: var(--color-porcelain); box-shadow: var(--glass-shadow);
 }
-.auth-wordmark { margin-bottom: var(--space-2); font: 500 var(--text-heading)/1 var(--font-editorial); }
-.auth-wordmark span { font: 750 var(--text-caption)/1 var(--font-interface); letter-spacing: .12em; color: var(--copy-muted); }
+.auth-wordmark { display: flex; align-items: center; gap: var(--space-1); margin-bottom: var(--space-2); }
+.auth-brand-mark { width: 50px; height: 42px; object-fit: contain; }
 .auth-card > svg { color: var(--color-champagne); }
 .auth-card > .eyebrow { color: var(--copy-muted); }
 .auth-card h1 { font-size: 30px; }
@@ -236,6 +240,12 @@
   .metadata-form { padding: var(--space-2); }
   .item-image > .variant-picker { top: var(--space-1); left: var(--space-1); }
   .expand-photo { bottom: var(--space-1); right: var(--space-1); }
+}
+@media (max-width: 420px) {
+  .wordmark { gap: 7px; }
+  .wordmark-mark { width: 38px; height: 32px; }
+  .wordmark-copy span:first-child { font-size: 18px; }
+  .wordmark-copy span:last-child { font-size: 9px; }
 }
 @media (max-width: 420px) {
   .metadata-form fieldset { grid-template-columns: 1fr; }

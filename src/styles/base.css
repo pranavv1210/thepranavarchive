@@ -95,8 +95,15 @@ button.chip[aria-pressed='true'] { background: var(--color-obsidian); color: var
   max-width: 1440px; margin-inline: auto; display: grid; grid-template-columns: 1fr auto 1fr;
   min-height: var(--space-7); padding-inline: var(--space-4); gap: var(--space-2); align-items: center;
 }
-.wordmark { justify-self: start; font: 500 var(--text-heading)/1 var(--font-editorial); white-space: nowrap; }
-.wordmark span { font: 750 var(--text-caption)/1 var(--font-interface); letter-spacing: .12em; color: var(--copy-muted); }
+.wordmark { justify-self: start; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.wordmark-mark { width: 44px; height: 37px; flex: none; object-fit: contain; }
+.wordmark-copy, .auth-wordmark-copy { display: grid; gap: 3px; }
+.wordmark-copy span:first-child, .auth-wordmark-copy span:first-child {
+  font: 500 20px/1 var(--font-editorial);
+}
+.wordmark-copy span:last-child, .auth-wordmark-copy span:last-child {
+  font: 750 10px/1 var(--font-interface); letter-spacing: .12em; color: var(--copy-muted);
+}
 .top-nav, .site-actions { display: flex; align-items: center; gap: var(--space-2); }
 .top-nav a { padding: var(--space-2) var(--space-1); min-height: 44px; color: var(--copy-muted); font-size: var(--text-caption); font-weight: 700; white-space: nowrap; border-bottom: 2px solid transparent; }
 .top-nav a:is(.active,[aria-current='page']) { border-color: var(--color-champagne); color: var(--color-obsidian); }

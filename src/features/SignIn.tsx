@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { LockKeyhole } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { Link } from 'react-router-dom'
+import { BrandMark } from '../components/BrandMark'
 
 export function SignIn({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
@@ -26,7 +27,10 @@ export function SignIn({ client }: { client: SupabaseClient }) {
 
   return <main className="auth-screen">
     <section className="auth-card" aria-labelledby="sign-in-heading">
-      <Link className="auth-wordmark" to="/" aria-label="The Pranav Archive">THE PRANAV <span>ARCHIVE</span></Link>
+      <Link className="auth-wordmark" to="/" aria-label="The Pranav Archive">
+        <BrandMark className="auth-brand-mark" />
+        <span className="auth-wordmark-copy"><span>THE PRANAV </span><span>ARCHIVE</span></span>
+      </Link>
       <LockKeyhole size={24} aria-hidden="true" />
       <p className="eyebrow">Private Collection</p>
       <h1 id="sign-in-heading">Sign in to your archive</h1>

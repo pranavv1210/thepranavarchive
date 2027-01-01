@@ -9,7 +9,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['archive-mark.svg', 'images/*.webp'],
+      includeAssets: [
+        'brand-mark.svg', 'brand-mark-light.svg', 'favicon.svg', 'pwa-maskable.svg', 'favicon.ico',
+        'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png',
+        'pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png', 'images/*.webp',
+      ],
       manifest: {
         name: 'The Pranav Archive',
         short_name: 'Pranav Archive',
@@ -21,7 +25,9 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         icons: [
-          { src: '/archive-mark.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: '/pwa-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

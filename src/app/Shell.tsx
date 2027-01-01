@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react'
 import { BookOpen, CircleCheck, Heart, House, ImagePlus, Plus, Search, Settings } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Skeleton } from '../components/ui'
+import { BrandMark } from '../components/BrandMark'
 
 const destinations = [
   ['/home', 'Wardrobe', 'Home', House], ['/categories', 'Categories', 'Categories', BookOpen],
@@ -9,8 +10,9 @@ const destinations = [
 ] as const
 
 export function Wordmark() {
-  return <Link className="wordmark" to="/home" aria-label="The Pranav Archive home">
-    THE PRANAV <span>ARCHIVE</span>
+  return <Link className="wordmark" to="/home" aria-label="The Pranav Archive">
+    <BrandMark className="wordmark-mark" />
+    <span className="wordmark-copy"><span>THE PRANAV </span><span>ARCHIVE</span></span>
   </Link>
 }
 
