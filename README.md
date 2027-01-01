@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints. The app defaults to the protected cloud API; the supplied publishable key is public configuration only and does not authorize access to the private wardrobe. The owner-protected API also requires server-side Supabase credentials and Cloudflare Access settings. Use the configured protected archive origin for live data. `VITE_ARCHIVE_MODE=local` is reserved for isolated browser tests and stores only items added in that browser; it never seeds demo records or syncs with the cloud.
+Open the URL Vite prints. The cloud app signs in with the existing Supabase Auth email/password account. The public project key only enables sign-in; each backend request is independently verified and restricted to the configured owner user ID. `VITE_ARCHIVE_MODE=local` is reserved for isolated browser tests and stores only items added in that browser; it never seeds demo records or syncs with the cloud.
 
 ## Install as an app
 
@@ -29,7 +29,7 @@ npm run android:open
 npm run android:release
 ```
 
-Live use requires the Supabase migration and server-side secrets plus the Cloudflare Access owner gateway. The Android WebView must point at the same HTTPS Access-protected origin; a publishable key alone is not sufficient.
+Live use requires the Supabase migrations, disabled public signups, and server-side secrets. The Android WebView loads the same HTTPS deployment and uses the same Supabase email/password sign-in.
 
 The native shell provides safe-area/status-bar handling, Android back navigation, keyboard behavior, connectivity reporting, splash assets, an installable launcher identity, and HTML5 gallery/camera image selection.
 
@@ -48,7 +48,7 @@ The browser suite uses a separate local Vite server and isolated browser profile
 
 ## Deploy the private archive
 
-The cloud build uses Vercel, a dedicated Supabase database and private Storage bucket, and a Cloudflare Access owner policy. Follow [Deployment](docs/DEPLOYMENT.md) and [Security](docs/SECURITY.md) before using the cloud archive. The API requires verified owner access. The repository's cloud integration has local test coverage and still requires live production verification.
+The cloud build uses Vercel and Supabase Auth, a private database, and a private Storage bucket. Follow [Deployment](docs/DEPLOYMENT.md) and [Security](docs/SECURITY.md) before using the cloud archive. The API verifies Supabase access tokens and requires the configured owner account. The repository's cloud integration has local test coverage and still requires live production verification.
 
 ## Back up and move your collection
 

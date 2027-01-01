@@ -11,7 +11,7 @@
 | 6. Cloud data and security | Implemented and locally tested | Private bucket migration, protected API, upload tickets, cleanup and optional Realtime. Live environment pending. |
 | 7. Integration | Verified locally | Main wardrobe journey and settings export/backup/restore exercised end to end. |
 | 8. QA and polish | Verified in Chromium | Responsive, behavioral, visual and automated accessibility smoke review. |
-| 9. Production preparation | Build verified | Local and cloud-mode bundles build. Vercel, Supabase and Cloudflare Access provisioning and live checks remain pending. |
+| 9. Production preparation | Build verified | Local and cloud-mode bundles build. Vercel and Supabase provisioning and live checks remain pending. |
 | 10. Installable delivery | Verified locally | PWA manifest/service worker and Capacitor Android project added. Launcher/splash assets, native lifecycle, network status, status bar and Android back behavior are implemented. Debug APK built successfully; physical-device verification remains pending. |
 
 The [screen matrix](SCREEN_IMPLEMENTATION_MATRIX.md) tracks all 19 Stitch groups. Desktop was checked at 1440px, laptop at 1280px and 1024px, tablet at 768px, and mobile at 390px and 360px. The 768px layout uses the compact header and glass dock. Collection counts and cards reflect real inventory, so first-launch screens use the empty states from the design system. The sort sheet omits “Most Worn” because this archive has no wear history.

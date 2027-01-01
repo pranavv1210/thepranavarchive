@@ -1,4 +1,6 @@
+import { createClient } from '@supabase/supabase-js'
 import type { Media, Metadata, WardrobeItem } from '../lib/wardrobe'
+import { getAuthClient } from './auth'
 
 type StoredItem = Metadata & Pick<WardrobeItem, 'id' | 'created_at' | 'updated_at'> & { files: Media }
 type ImageKey = keyof Media
@@ -160,11 +162,18 @@ const local: Archive = {
 }
 
 async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+  const { data: { session }, error } = await getAuthClient().auth.getSession()
+  if (error) throw error
+  if (!session) throw new Error('Sign in to access your private archive.')
   const response = await fetch('/api' + path, {
     method,
     credentials: 'same-origin',
     cache: 'no-store',
-    ...(data === undefined ? {} : { body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+      ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
   })
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined)
@@ -246,8 +255,6 @@ const cloud: Archive = {
           onStatus?.('unavailable')
           return
         }
-        if (disposed) return
-        const { createClient } = await import('@supabase/supabase-js')
         if (disposed) return
         const client = createClient(realtime.url, realtime.key, {
           auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

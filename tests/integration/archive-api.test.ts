@@ -1,5 +1,4 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createArchiveData } from "../../server/archive";
 import { authorizeOwner } from "../../server/authorization";
 import { ArchiveError } from "../../server/errors";
@@ -9,7 +8,7 @@ import { categories } from "../../shared/categories";
 const itemId = "42139a96-1ddd-4952-a86c-ca3427a417b3";
 const replacementId = "42139a96-1ddd-4952-a86c-ca3427a417b4";
 const origin = "https://archive.example.test";
-const teamIssuer = "https://wardrobe.cloudflareaccess.com";
+const ownerId = "42139a96-1ddd-4952-a86c-ca3427a417b3";
 const metadata = {
   name: "Navy Polo",
   category: "tops",
@@ -27,18 +26,15 @@ const files = {
 };
 
 const env = {
-  ARCHIVE_ORIGIN: origin,
-  ARCHIVE_ACCESS_ISSUER: teamIssuer,
-  ARCHIVE_ACCESS_AUDIENCE: "test-archive",
-  ARCHIVE_OWNER_EMAIL: "owner@example.test",
   SUPABASE_URL: "https://supabase.example.test",
   SUPABASE_SERVICE_ROLE_KEY: "test-service-role",
+  SUPABASE_OWNER_ID: ownerId,
 };
 
 function request(path: string, method = "GET", body?: unknown) {
   return new Request(origin + path, {
     method,
-    headers: { Origin: origin, "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer valid-owner-token", Origin: origin, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
@@ -47,50 +43,47 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("archive gateway", () => {
-  let ownerToken: string;
-  let wrongIdentityToken: string;
-  let wrongAudienceToken: string;
-  let jwks: Awaited<ReturnType<typeof exportJWK>>;
-
-  beforeAll(async () => {
-    const { publicKey, privateKey } = await generateKeyPair("RS256");
-    jwks = { ...await exportJWK(publicKey), kid: "archive-test" };
-    function token(email: string, audience = env.ARCHIVE_ACCESS_AUDIENCE) {
-      return new SignJWT({ email })
-        .setProtectedHeader({ alg: "RS256", kid: "archive-test" })
-        .setSubject("fixture-account")
-        .setIssuer(teamIssuer)
-        .setAudience(audience)
-        .setExpirationTime("5m")
-        .sign(privateKey);
-    }
-    [ownerToken, wrongIdentityToken, wrongAudienceToken] = await Promise.all([
-      token(env.ARCHIVE_OWNER_EMAIL), token("visitor@example.test"), token(env.ARCHIVE_OWNER_EMAIL, "other-app"),
-    ]);
+describe("Supabase owner authorization", () => {
+  beforeAll(() => {
+    vi.stubGlobal("fetch", async (_input: URL | Request | string, init?: RequestInit) => {
+      const authorization = new Headers(init?.headers).get("authorization");
+      if (authorization === "Bearer valid-owner-token") {
+        return Response.json({ id: ownerId, aud: "authenticated", role: "authenticated", email: "owner@example.test" });
+      }
+      if (authorization === "Bearer valid-visitor-token") {
+        return Response.json({
+          id: "8bbdd4b1-10a3-4c0b-88b8-f36c804c2fe9",
+          aud: "authenticated",
+          role: "authenticated",
+          email: "visitor@example.test",
+        });
+      }
+      return Response.json({ message: "Invalid JWT" }, { status: 401 });
+    });
   });
 
-  it("validates the gateway audience, owner identity, and mutation origin", async () => {
-    vi.stubGlobal("fetch", async () => Response.json({ keys: [jwks] }));
-    const owner = new Request(origin, { headers: { "Cf-Access-Jwt-Assertion": ownerToken } });
-    await expect(authorizeOwner(owner, env)).resolves.toBeUndefined();
-    for (const [token, status] of [[wrongIdentityToken, 403], [wrongAudienceToken, 401]] as const) {
-      const visitor = new Request(origin, { headers: { "Cf-Access-Jwt-Assertion": token } });
-      await expect(authorizeOwner(visitor, env)).rejects.toMatchObject({ status });
-    }
+  it("verifies the Supabase access token, checks the owner ID, and enforces mutation origin", async () => {
+    const owner = new Request(origin, {
+      headers: { Authorization: "Bearer valid-owner-token" },
+    });
+    await expect(authorizeOwner(owner, env)).resolves.toBe(ownerId);
+    const visitor = new Request(origin, { headers: { Authorization: "Bearer valid-visitor-token" } });
+    await expect(authorizeOwner(visitor, env)).rejects.toMatchObject({ status: 403, code: "owner_required" });
+    const invalid = new Request(origin, { headers: { Authorization: "Bearer invalid-token" } });
+    await expect(authorizeOwner(invalid, env)).rejects.toMatchObject({ status: 401, code: "invalid_access" });
     const foreignMutation = new Request(origin, {
       method: "POST",
-      headers: { "Cf-Access-Jwt-Assertion": ownerToken, Origin: "https://unrelated.example.test" },
+      headers: { Authorization: "Bearer valid-owner-token", Origin: "https://unrelated.example.test" },
     });
     await expect(authorizeOwner(foreignMutation, env)).rejects.toMatchObject({ code: "wrong_origin" });
   });
 
-  it("denies a direct visit before creating a service-role client", async () => {
+  it("denies a direct visit without a token before touching archive data", async () => {
     const data = vi.fn();
     const handle = createArchiveHandler({
       data, owner: (input) => authorizeOwner(input, env), cron: vi.fn(), realtime: vi.fn(),
     });
-    const response = await handle(request("/api/items"));
+    const response = await handle(new Request(origin + "/api/items"));
     expect(response.status).toBe(401);
     expect(data).not.toHaveBeenCalled();
     expect(response.headers.get("cache-control")).toContain("no-store");
@@ -114,7 +107,7 @@ describe("Vercel archive API", () => {
     };
     const handle = createArchiveHandler({
       data: () => data as unknown as ReturnType<typeof createArchiveData>,
-      owner: vi.fn(), realtime: async () => null,
+      owner: async () => ownerId, realtime: async () => null,
       cron: (input) => {
         if (input.headers.get("authorization") !== "Bearer test-cron") {
           throw new ArchiveError(401, "access_required", "Worker credentials required");

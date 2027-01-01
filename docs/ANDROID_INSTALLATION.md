@@ -3,10 +3,10 @@
 ## Prerequisites
 
 - Node.js 22 and Android Studio/Android SDK installed.
-- A deployed HTTPS archive origin protected by the configured Cloudflare Access owner policy.
-- Server-side Supabase service-role and Access settings deployed to the API host. The APK contains no database password or privileged Supabase key.
+- A deployed HTTPS archive origin with Supabase Auth and the server-side owner settings configured.
+- The existing Supabase Auth email/password account. The APK contains no database password or privileged Supabase key.
 
-Set `CAPACITOR_SERVER_URL` in the ignored `.env.local` to the same Access-protected HTTPS origin configured as `ARCHIVE_ORIGIN`. Capacitor loads the hosted app inside a native WebView, so it has no browser address bar and the API remains same-origin behind Access. Sign in through the configured Access identity provider when prompted. Do not use the Supabase project URL as this value.
+Set `CAPACITOR_SERVER_URL` in the ignored `.env.local` to the deployed app's HTTPS origin. Capacitor loads the hosted app inside a native WebView; sign in with the same Supabase email/password account used on the web. The app sends its Supabase access token to same-origin API routes. Do not use the Supabase project URL as this value.
 
 ## Build a debug APK
 
@@ -49,4 +49,4 @@ The signed APK is generated at `android\app\build\outputs\apk\release\app-releas
 
 ## Current verification boundary
 
-An APK build only verifies packaging. Before personal use, configure the real protected archive origin and server-side secrets, apply the reviewed database migration, and test sign-in, CRUD, image upload, Realtime, and updates on a physical device. Emulators and devices must be authorized by Cloudflare Access. Never treat a successful local build as evidence that the live Supabase project is ready.
+An APK build only verifies packaging. Before personal use, configure the hosted app origin and server-side secrets, disable public Supabase signups, apply reviewed migrations without resetting data, and test sign-in, CRUD, image upload, Realtime, and updates on a physical device. Never treat a successful local build as evidence that the live Supabase project is ready.

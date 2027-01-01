@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Archive, Download, LockKeyhole, Upload } from 'lucide-react'
+import { Archive, Download, LockKeyhole, LogOut, Upload } from 'lucide-react'
+import { useAuth } from '../app/AuthProvider'
 import { message, useArchive } from '../app/ArchiveProvider'
 import { usePreferences } from '../app/preferences'
 import { Eyebrow, PageHeading, Problem } from '../components/ui'
@@ -10,6 +11,7 @@ import { createArchiveBackup, createCatalogExport, downloadBackup, readArchiveBa
 
 export function Settings() {
   const { items, loading, problem, reload, upsert } = useArchive()
+  const { signOut } = useAuth()
   const [preferences, change] = usePreferences()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -96,6 +98,11 @@ export function Settings() {
     {busy && <p className="settings-status" role="status">Working on your archive…</p>}
     {status && <p className="settings-status" role="status">{status}</p>}
     {error && <Problem>{error}</Problem>}
-    <section className="settings-about"><h2>About The Pranav Archive</h2><p>Your wardrobe. Your collection. Your signature.</p></section>
+    <section className="settings-about">
+      <div><h2>About The Pranav Archive</h2><p>Your wardrobe. Your collection. Your signature.</p></div>
+      {cloudMode && <button className="button secondary" disabled={busy} onClick={() => { void run(signOut) }}>
+        <LogOut size={16} /> Sign Out
+      </button>}
+    </section>
   </div>
 }

@@ -8,9 +8,9 @@ const noCache = { "Cache-Control": "private, no-store", "X-Content-Type-Options"
 const MAX_JSON_BYTES = 32 * 1024;
 type HandlerDependencies = {
   data: () => ArchiveData;
-  owner: (request: Request) => Promise<void>;
+  owner: (request: Request) => Promise<string>;
   cron: (request: Request) => void;
-  realtime: typeof createRealtimeSession;
+  realtime: (ownerId: string) => ReturnType<typeof createRealtimeSession>;
 };
 
 function json(body: unknown, status = 200) {
@@ -63,13 +63,13 @@ export function createArchiveHandler(dependencies: HandlerDependencies = {
         return json(results, results.failed ? 502 : 200);
       }
 
-      await dependencies.owner(request);
+      const ownerId = await dependencies.owner(request);
       const data = dependencies.data();
       if (extra.length === 0) {
         if (collection && method === "GET") {
           if (route === "status") return json({ mode: "cloud" });
           if (route === "categories") return json({ categories: await data.categories() });
-          if (route === "realtime") return json({ realtime: await dependencies.realtime() });
+          if (route === "realtime") return json({ realtime: await dependencies.realtime(ownerId) });
           if (route === "items" || route === "backup") {
             const options = listQuerySchema.parse(Object.fromEntries(url.searchParams));
             return json(await (route === "items" ? data.list(options) : data.backup(options)));

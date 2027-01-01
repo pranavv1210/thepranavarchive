@@ -24,7 +24,7 @@ Client mutations update the shared inventory snapshot. Realtime messages contain
 
 ## Mobile packaging
 
-The web build includes an auto-updating PWA manifest and service worker. The `android/` directory is a Capacitor project using the stable `com.pranav.archive` application ID. Android can load the same-origin app from its HTTPS Cloudflare Access-protected host in a native WebView; its UI has no browser address bar and all wardrobe data remains in Supabase. Release builds use a user-owned signing key supplied through local environment variables.
+The web build includes an auto-updating PWA manifest and service worker. The `android/` directory is a Capacitor project using the stable `com.pranav.archive` application ID. Android loads the same-origin app from its HTTPS deployment in a native WebView and signs in through Supabase Auth; all wardrobe data remains in Supabase. Release builds use a user-owned signing key supplied through local environment variables.
 
 ## Implementation order
 
