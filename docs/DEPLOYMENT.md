@@ -22,7 +22,7 @@ The repository contains the cloud deployment configuration. Configure Supabase A
    Remove any obsolete gateway settings from Vercel. The app and API use Supabase Auth directly and need no external identity gateway.
 4. Deploy and verify the login with the existing account, then confirm `/api/status` returns `{"mode":"cloud"}` when sent that user's Supabase access token. Confirm missing, invalid, and non-owner tokens are rejected, and that direct access to the Vercel URL does not bypass API authorization.
 5. Check Vercel cron history and confirm expired upload tickets and deleted objects clear from private Storage.
-6. Optional private Realtime requires `SUPABASE_PUBLISHABLE_KEY` (the same public project key) and `SUPABASE_REALTIME_JWT_SECRET` (the signing secret) on the server only. If omitted, Realtime remains disabled and the app refreshes on reconnect/foreground. When enabled, verify add, edit, delete, and favorite changes across two signed-in sessions, including reconnect after network loss.
+6. Optional private Realtime requires `SUPABASE_PUBLISHABLE_KEY` (the same public project key) and `SUPABASE_REALTIME_JWT_SECRET` (the signing secret) on the server only. The signing secret is required to mint the owner-scoped `archive_watch` JWT; never put it in a `VITE_` variable or browser bundle. If either setting is omitted, Realtime is intentionally disabled without a connection-failure warning; the app still refreshes on reconnect/foreground and ordinary CRUD remains available. When enabled, verify add, edit, delete, and favorite changes across two signed-in sessions, including token refresh and reconnect after network loss.
 
 ## Backups
 

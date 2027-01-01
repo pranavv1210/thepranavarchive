@@ -11,7 +11,7 @@ export const archiveMode = __VERCEL_BUILD__ || import.meta.env.VITE_ARCHIVE_MODE
 export const cloudMode = archiveMode === 'cloud'
 export const localMode = archiveMode === 'local'
 
-export type RealtimeStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable' | 'offline'
+export type RealtimeStatus = 'connecting' | 'connected' | 'reconnecting' | 'unavailable' | 'offline' | 'disabled'
 
 export interface Archive {
   list(): Promise<WardrobeItem[]>
@@ -177,9 +177,16 @@ async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> 
   })
   if (!response.ok) {
     const problem = await response.json().catch(() => undefined)
-    throw new Error(problem?.error?.message ?? 'The archive is unavailable. Try again.')
+    throw new ArchiveApiError(problem?.error?.message ?? 'The archive is unavailable. Try again.', response.status)
   }
   return response.status === 204 ? undefined as T : response.json()
+}
+
+class ArchiveApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'ArchiveApiError'
+  }
 }
 
 const cloud: Archive = {
@@ -223,25 +230,60 @@ const cloud: Archive = {
   subscribe(callback, onStatus) {
     let disposed = false
     let connecting = false
-    let disconnect: (() => void) | undefined
+    let connected = false
+    let disconnect: (() => Promise<void>) | undefined
     let retryTimer: number | undefined
     let refreshTimer: number | undefined
+    let stableTimer: number | undefined
     let retryCount = 0
+    let connectionId = 0
+    let reconnectPending = false
+    let realtimeDisabled = false
     const clearConnectionTimers = () => {
       window.clearTimeout(retryTimer)
       window.clearTimeout(refreshTimer)
+      window.clearTimeout(stableTimer)
       retryTimer = undefined
       refreshTimer = undefined
+      stableTimer = undefined
     }
     const onFocus = () => {
       if (document.hidden) return
       callback()
-      if (!disconnect) void connect()
+      if (!realtimeDisabled && !disconnect && !connecting && !reconnectPending && retryTimer === undefined) void connect()
     }
-    const onOnline = () => { void connect() }
+    const onOnline = () => {
+      if (!realtimeDisabled && !connected && !disconnect && !connecting && !reconnectPending && retryTimer === undefined) void connect()
+    }
+    const onOffline = () => {
+      onStatus?.('offline')
+      reconnectPending = true
+      void closeConnection().then(() => {
+        reconnectPending = false
+        if (!disposed && navigator.onLine && !realtimeDisabled) void connect()
+      })
+    }
+
+    async function closeConnection() {
+      const close = disconnect
+      disconnect = undefined
+      connected = false
+      connectionId++
+      window.clearTimeout(refreshTimer)
+      window.clearTimeout(stableTimer)
+      refreshTimer = undefined
+      stableTimer = undefined
+      if (close) {
+        try {
+          await close()
+        } catch (error) {
+          console.warn('Archive Realtime disconnect failed', error instanceof Error ? error.name : 'Unknown')
+        }
+      }
+    }
 
     async function connect() {
-      if (disposed || connecting) return
+      if (disposed || connecting || disconnect || reconnectPending || realtimeDisabled || retryTimer !== undefined) return
       if (!navigator.onLine) {
         onStatus?.('offline')
         return
@@ -252,7 +294,8 @@ const cloud: Archive = {
       try {
         const { realtime } = await api<{ realtime: Realtime | null }>('/realtime')
         if (!realtime) {
-          onStatus?.('unavailable')
+          realtimeDisabled = true
+          onStatus?.('disabled')
           return
         }
         if (disposed) return
@@ -260,35 +303,45 @@ const cloud: Archive = {
           auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
           accessToken: async () => realtime.token,
         })
-        await client.realtime.setAuth(realtime.token)
         if (disposed) return
+        const id = ++connectionId
         const subscription = client.channel(realtime.topic, { config: { private: true } })
           .on('broadcast', { event: 'changed' }, callback)
           .subscribe(status => {
-            if (disposed) return
+            if (disposed || id !== connectionId) return
             if (status === 'SUBSCRIBED') {
-              retryCount = 0
+              connected = true
               onStatus?.('connected')
               callback()
+              window.clearTimeout(stableTimer)
+              stableTimer = window.setTimeout(() => { retryCount = 0 }, 30_000)
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
               onStatus?.('reconnecting')
-              disconnect?.()
-              disconnect = undefined
-              scheduleReconnect()
+              reconnectPending = true
+              void closeConnection().then(() => {
+                reconnectPending = false
+                scheduleReconnect()
+              })
             }
           })
-        disconnect = () => { void client.removeChannel(subscription) }
+        disconnect = async () => { await client.removeChannel(subscription) }
         const expires = typeof realtime.expiresAt === 'number' ? realtime.expiresAt * 1000 : Date.parse(realtime.expiresAt)
         if (Number.isFinite(expires)) refreshTimer = window.setTimeout(() => {
-          disconnect?.()
-          disconnect = undefined
-          void connect()
-        }, Math.max(10_000, expires - Date.now() - 30_000))
+          reconnectPending = true
+          void closeConnection().then(() => {
+            reconnectPending = false
+            if (!disposed) void connect()
+          })
+        }, Math.max(1_000, expires - Date.now() - 30_000))
       } catch (error) {
         if (!disposed) {
           console.warn('Archive Realtime connection failed', error instanceof Error ? error.name : 'Unknown')
-          onStatus?.('reconnecting')
-          scheduleReconnect()
+          if (error instanceof ArchiveApiError && (error.status === 401 || error.status === 403)) {
+            onStatus?.('unavailable')
+          } else {
+            onStatus?.('reconnecting')
+            scheduleReconnect()
+          }
         }
       } finally {
         connecting = false
@@ -300,22 +353,25 @@ const cloud: Archive = {
         onStatus?.('unavailable')
         return
       }
-      const delay = Math.min(30_000, 1000 * 2 ** Math.min(retryCount++, 5))
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(retryCount, 5))
       retryTimer = window.setTimeout(() => {
         retryTimer = undefined
         void connect()
       }, delay)
+      retryCount++
     }
     void connect()
     window.addEventListener('focus', onFocus)
     window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
     document.addEventListener('visibilitychange', onFocus)
     return () => {
       disposed = true
-      disconnect?.()
+      void closeConnection()
       clearConnectionTimers()
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
       document.removeEventListener('visibilitychange', onFocus)
     }
   },

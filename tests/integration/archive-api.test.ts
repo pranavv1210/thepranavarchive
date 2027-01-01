@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { jwtVerify } from "jose";
 import { createArchiveData } from "../../server/archive";
-import { authorizeOwner } from "../../server/authorization";
+import { authorizeOwner, createRealtimeSession } from "../../server/authorization";
 import { ArchiveError } from "../../server/errors";
 import { createArchiveHandler } from "../../server/handler";
 import { categories } from "../../shared/categories";
@@ -76,6 +77,35 @@ describe("Supabase owner authorization", () => {
       headers: { Authorization: "Bearer valid-owner-token", Origin: "https://unrelated.example.test" },
     });
     await expect(authorizeOwner(foreignMutation, env)).rejects.toMatchObject({ code: "wrong_origin" });
+  });
+
+  it("mints a private owner-scoped Realtime JWT without returning server secrets", async () => {
+    await expect(createRealtimeSession(ownerId, env)).resolves.toBeNull();
+    const signingSecret = "test-only-realtime-signing-secret";
+    const session = await createRealtimeSession(ownerId, {
+      ...env,
+      SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+      SUPABASE_REALTIME_JWT_SECRET: signingSecret,
+    });
+
+    expect(session).not.toBeNull();
+    if (!session) throw new Error("Realtime is not configured for the test.");
+    expect(session).toMatchObject({
+      url: env.SUPABASE_URL,
+      key: "test-publishable-key",
+      topic: "wardrobe:changes",
+    });
+    expect(JSON.stringify(session)).not.toContain(env.SUPABASE_SERVICE_ROLE_KEY);
+    expect(JSON.stringify(session)).not.toContain(signingSecret);
+    const { payload } = await jwtVerify(session.token, new TextEncoder().encode(signingSecret), {
+      audience: "authenticated",
+    });
+    expect(payload).toMatchObject({
+      sub: ownerId,
+      role: "authenticated",
+      archive_watch: true,
+      aud: "authenticated",
+    });
   });
 
   it("denies a direct visit without a token before touching archive data", async () => {

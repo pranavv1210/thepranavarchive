@@ -18,4 +18,4 @@ Upload finalization locks the ticket and commits the item and saved state in one
 
 Photo replacement keeps the original item ID and creation date. The finalized ticket assigns three fresh image paths in the same transaction that schedules the previous paths for deletion.
 
-If enabled, a private broadcast trigger emits an empty invalidation payload on item insert, update, or deletion. A scoped Realtime authorization policy permits listening on the archive topic only.
+If enabled, a private broadcast trigger emits an empty invalidation payload on item insert, update, or deletion. A scoped Realtime authorization policy permits listening on the archive topic only. This uses Supabase Broadcast via `realtime.send`; it does not depend on adding `wardrobe_items` to the `supabase_realtime` publication.
